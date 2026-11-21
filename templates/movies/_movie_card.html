@@ -1,0 +1,16 @@
+<div class="card h-100 shadow-sm movie-card">
+  <a href="{% url 'movie_detail' movie.id %}"><img src="{{ movie.image.url }}" class="card-img-top" alt="{{ movie.name }}" loading="lazy" style="height: 300px; object-fit: cover;"></a>
+  <div class="card-body">
+    <h5 class="card-title mb-1"><a href="{% url 'movie_detail' movie.id %}" class="text-dark">{{ movie.name }}</a></h5>
+    <p class="card-text mb-1">
+      <i class="fas fa-star text-warning"></i> {% if movie.rating_count or movie.rating %}{{ movie.rating }}/10{% else %}<span class="text-muted">New</span>{% endif %}
+      {% if movie.rating_count %}<small class="text-muted">({{ movie.rating_count }})</small>{% endif %}
+      <span class="badge badge-light border ml-1">{{ movie.certification }}</span>
+    </p>
+    <p class="card-text mb-1"><small class="text-muted">{{ movie.language.name|default:"" }}{% if movie.language %} &middot; {% endif %}{% for genre in movie.genres.all %}{{ genre.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</small></p>
+    {% if movie.min_price is not None %}<p class="card-text mb-0"><small>From <strong>&#8377;{{ movie.min_price|floatformat:"-2" }}</strong></small></p>{% endif %}
+  </div>
+  <div class="card-footer bg-white border-top-0">
+    <a href="{% url 'theater_list' movie.id %}" class="btn btn-outline-primary btn-block btn-sm">Book tickets <i class="fas fa-chevron-right ml-1"></i></a>
+  </div>
+</div>

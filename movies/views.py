@@ -1,24 +1,131 @@
+from datetime import timedelta
 from itertools import groupby
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
-from .models import Movie, Seat, Show
+from .discovery import (PAGE_SIZE, MovieFilters, filter_choices, recently_released, recommended_movies,
+                        search_movies, similar_movies, trending_movies)
+from .forms import ReviewForm, ReviewReportForm
+from .models import Booking, Movie, RecentlyViewed, Review, ReviewReport, Seat, Show
 from .seat_service import (SeatError, SeatUnavailable, active_hold, release_expired_holds, reserve_seats,
                            seat_states)
 
 
 def movie_list(request):
-    search_query = request.GET.get('search')
-    if search_query:
-        movies = Movie.objects.filter(name__icontains=search_query)
+    """Search, filter, sort and paginate movies. AJAX requests only get the results fragment."""
+    filters = MovieFilters(request.GET)
+    paginator = Paginator(search_movies(filters), PAGE_SIZE)
+    page = paginator.get_page(request.GET.get('page'))
+    query = request.GET.copy()
+    query.pop('page', None)
+    query.pop('partial', None)
+    context = {'movies': page, 'page_obj': page, 'count': paginator.count, 'filters': filters,
+               'querystring': query.urlencode()}
+
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return render(request, 'movies/_results.html', context)
+
+    context.update(filter_choices())
+    if not filters.is_filtered and page.number == 1:
+        context['recommended'], context['personalised'] = recommended_movies(request.user)
+    return render(request, 'movies/movie_list.html', context)
+
+
+def watched_booking(user, movie):
+    """A confirmed booking of ``user`` for a show of ``movie`` that has already finished (or None)."""
+    if not user.is_authenticated:
+        return None
+    cutoff = timezone.now() - timedelta(minutes=movie.duration_minutes)
+    return (Booking.objects.filter(user=user, status=Booking.CONFIRMED, show__movie=movie,
+                                   show__start_time__lte=cutoff).order_by('-show__start_time').first())
+
+
+def movie_detail(request, movie_id):
+    movie = get_object_or_404(
+        Movie.objects.select_related('language').prefetch_related('genres', 'cast_members', 'posters'), pk=movie_id)
+    if request.user.is_authenticated:
+        RecentlyViewed.objects.update_or_create(user=request.user, movie=movie,
+                                                defaults={'viewed_at': timezone.now()})
+
+    reviews = movie.reviews.filter(is_hidden=False).select_related('user')
+    my_review = (movie.reviews.filter(user=request.user).first() if request.user.is_authenticated else None)
+    review_page = Paginator(reviews, 8).get_page(request.GET.get('rp'))
+    reported = set()
+    if request.user.is_authenticated:
+        reported = set(ReviewReport.objects.filter(reporter=request.user, review__movie=movie)
+                       .values_list('review_id', flat=True))
+
+    can_review = watched_booking(request.user, movie) is not None
+    upcoming = movie.shows.filter(start_time__gt=timezone.now())
+    return render(request, 'movies/movie_detail.html', {
+        'movie': movie,
+        'poster_list': list(movie.posters.all()),
+        'reviews': review_page, 'my_review': my_review, 'reported': reported,
+        'can_review': can_review,
+        'review_form': ReviewForm(instance=my_review) if (can_review or my_review) else None,
+        'report_form': ReviewReportForm(),
+        'has_shows': upcoming.exists(),
+        'similar': similar_movies(movie),
+        'trending': trending_movies(6, exclude=[movie.pk]),
+        'recent': recently_released(6, exclude=[movie.pk]),
+    })
+
+
+@login_required(login_url='/login/')
+@require_POST
+def review_save(request, movie_id):
+    """Create or edit the user's review. Only customers who booked *and watched* the movie may rate it."""
+    movie = get_object_or_404(Movie, pk=movie_id)
+    existing = Review.objects.filter(movie=movie, user=request.user).first()
+    booking = watched_booking(request.user, movie)
+    if booking is None and existing is None:
+        messages.error(request, 'You can rate and review a movie only after you have booked and watched it.')
+        return redirect(f"{redirect_url('movie_detail', movie.pk)}#reviews")
+    form = ReviewForm(request.POST, instance=existing)
+    if form.is_valid():
+        review = form.save(commit=False)
+        review.movie, review.user = movie, request.user
+        if existing is None:
+            review.booking = booking
+            review.is_verified = True
+        else:
+            review.is_edited = True
+        review.save()
+        messages.success(request, 'Your review was updated.' if existing else 'Thanks for your review!')
     else:
-        movies = Movie.objects.all()
-    return render(request, 'movies/movie_list.html', {'movies': movies})
+        messages.error(request, 'Please give a rating between 1 and 10 (review text up to 2000 characters).')
+    return redirect(f"{redirect_url('movie_detail', movie.pk)}#reviews")
+
+
+@login_required(login_url='/login/')
+@require_POST
+def review_report(request, review_id):
+    review = get_object_or_404(Review.objects.select_related('movie'), pk=review_id, is_hidden=False)
+    url = f"{redirect_url('movie_detail', review.movie_id)}#reviews"
+    if review.user_id == request.user.id:
+        messages.error(request, 'You cannot report your own review.')
+        return redirect(url)
+    form = ReviewReportForm(request.POST)
+    if form.is_valid():
+        _, created = ReviewReport.objects.get_or_create(
+            review=review, reporter=request.user, defaults=form.cleaned_data)
+        messages.success(request, 'Thanks - our moderators will take a look.' if created
+                         else 'You have already reported this review.')
+    else:
+        messages.error(request, 'Could not submit the report.')
+    return redirect(url)
+
+
+def redirect_url(name, *args):
+    from django.urls import reverse
+    return reverse(name, args=args)
 
 
 def theater_list(request, movie_id):

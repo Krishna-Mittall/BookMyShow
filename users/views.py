@@ -6,11 +6,13 @@ from django.contrib.auth import login,authenticate
 from django.contrib.auth.decorators import login_required
 from django.utils.http import url_has_allowed_host_and_scheme
 from movies.models import Movie , Booking
+from movies.discovery import recommended_movies
 from payments.models import Payment
 
 def home(request):
     movies= Movie.objects.all()
-    return render(request,'home.html',{'movies':movies})
+    recommended, personalised = recommended_movies(request.user, limit=4)
+    return render(request,'home.html',{'movies':movies,'recommended':recommended,'personalised':personalised})
 def register(request):
     if request.method == 'POST':
         form=UserRegisterForm(request.POST)

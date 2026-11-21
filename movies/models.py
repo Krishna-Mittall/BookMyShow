@@ -403,7 +403,8 @@ class Booking(models.Model):
 
     @property
     def show_completed(self):
-        return self.show.start_time <= timezone.now()
+        """The show has finished, i.e. the customer has watched the movie."""
+        return self.show.end_time <= timezone.now()
 
 
 # --------------------------------------------------------------------------

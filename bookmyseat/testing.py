@@ -56,3 +56,12 @@ class EagerCelery:
     def tearDownClass(cls):
         celery_app.conf.task_always_eager = cls._old_eager
         super().tearDownClass()
+
+
+def make_booking(user, show, seats=1, status='confirmed', confirmed_at=None):
+    """A booking row without going through the reservation / payment flow (for report / discovery tests)."""
+    from movies.models import Booking
+    confirmed_at = confirmed_at or timezone.now()
+    return Booking.objects.create(
+        user=user, show=show, status=status, seat_count=seats, seats_display=', '.join(f'A{i + 1}' for i in range(seats)),
+        total_amount=show.price * seats, confirmed_at=confirmed_at if status == 'confirmed' else None)

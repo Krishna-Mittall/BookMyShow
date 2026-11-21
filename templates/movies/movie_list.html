@@ -1,111 +1,160 @@
 {% extends "users/basic.html" %}
-
+{% block title %}Movies - BookMySeat{% endblock %}
 {% block content %}
-<div class="container py-5">
-    <h1 class="text-center mb-5">Movies</h1>
+<div class="container py-4">
+    <h1 class="text-center mb-4">Movies</h1>
 
-    <div class="row justify-content-center mb-5">
+    <form method="GET" action="{% url 'movie_list' %}" id="filterForm">
+    <div class="row justify-content-center mb-4">
         <div class="col-md-8">
-            <form method="GET" action="{% url 'movie_list' %}" class="search-bar">
+            <div class="search-bar">
                 <div class="input-group">
-                    <input
-                        class="form-control form-control-lg"
-                        name="search"
-                        placeholder="Search for Movies, Events, Plays, Sports and Activities"
-                        type="text"
-                        value="{{ request.GET.search|default_if_none:'' }}"
-                        aria-label="Search for movies"
-                    />
+                    <input class="form-control form-control-lg" name="search" placeholder="Search movies by title"
+                        type="text" value="{{ filters.search }}" aria-label="Search for movies" autocomplete="off" />
                     <div class="input-group-append">
-                        <button class="btn btn-primary" type="submit">
-                            <i class="fas fa-search"></i> Search
-                        </button>
+                        <button class="btn btn-primary" type="submit"><i class="fas fa-search"></i> Search</button>
                     </div>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <div class="row" id="movieList">
-        {% for movie in movies %}
-        <div class="col-md-4 mb-4">
-            <div class="card h-100 shadow-sm">
-                <img src="{{ movie.image.url }}" class="card-img-top" alt="{{ movie.name }}" style="height: 300px; object-fit: cover;">
-                <div class="card-body">
-                    <h5 class="card-title">{{ movie.name }}</h5>
-                    <p class="card-text">
-                        <i class="fas fa-star text-warning"></i> {{ movie.rating }}
-                    </p>
-                    <p class="card-text">
-                        <small class="text-muted">
-                            <i class="fas fa-users"></i> Cast: {{ movie.cast }}
-                        </small>
-                    </p>
-                </div>
-                <div class="card-footer bg-white border-top-0">
-                    <a href="{% url 'theater_list' movie.id %}" class="btn btn-outline-primary btn-block">
-                        View Theaters <i class="fas fa-chevron-right ml-2"></i>
-                    </a>
                 </div>
             </div>
         </div>
-        {% empty %}
-        <div class="col-12 text-center">
-            <p class="lead">No movies found. Try a different search term.</p>
-        </div>
-        {% endfor %}
     </div>
+
+    <div class="row">
+      <!-- Filters -->
+      <aside class="col-lg-3 mb-4">
+        <button class="btn btn-outline-secondary btn-block d-lg-none mb-2" type="button" data-toggle="collapse" data-target="#filterPanel">Filters &amp; sort</button>
+        <div id="filterPanel" class="collapse d-lg-block">
+          <div class="card shadow-sm"><div class="card-body">
+            <div class="form-group">
+              <label for="sort"><strong>Sort by</strong></label>
+              <select id="sort" name="sort" class="form-control form-control-sm">
+                {% for value, label in sort_options %}<option value="{{ value }}" {% if filters.sort == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="form-group">
+              <label><strong>Genre</strong></label>
+              <div class="filter-scroll">
+                {% for g in genres %}<div class="form-check"><input class="form-check-input" type="checkbox" name="genre" value="{{ g.id }}" id="g{{ g.id }}" {% if g.id in filters.genres %}checked{% endif %}><label class="form-check-label" for="g{{ g.id }}">{{ g.name }}</label></div>{% endfor %}
+              </div>
+            </div>
+            <div class="form-group">
+              <label><strong>Language</strong></label>
+              <div class="filter-scroll">
+                {% for l in languages %}<div class="form-check"><input class="form-check-input" type="checkbox" name="language" value="{{ l.id }}" id="l{{ l.id }}" {% if l.id in filters.languages %}checked{% endif %}><label class="form-check-label" for="l{{ l.id }}">{{ l.name }}</label></div>{% endfor %}
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="city"><strong>City</strong></label>
+              <select id="city" name="city" class="form-control form-control-sm">
+                <option value="">Any city</option>
+                {% for c in cities %}<option value="{{ c.id }}" {% if filters.city == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="theater"><strong>Theater</strong></label>
+              <select id="theater" name="theater" class="form-control form-control-sm">
+                <option value="">Any theater</option>
+                {% for t in theaters %}<option value="{{ t.id }}" data-city="{{ t.city_id }}" {% if filters.theater == t.id %}selected{% endif %}>{{ t.name }} ({{ t.city.name }})</option>{% endfor %}
+              </select>
+            </div>
+            <div class="form-group">
+              <label><strong>Release date</strong></label>
+              <input type="date" name="release_from" class="form-control form-control-sm mb-1" value="{{ filters.release_from|date:'Y-m-d' }}" aria-label="Released from">
+              <input type="date" name="release_to" class="form-control form-control-sm" value="{{ filters.release_to|date:'Y-m-d' }}" aria-label="Released until">
+            </div>
+            <div class="form-group">
+              <label for="rating"><strong>Minimum rating</strong></label>
+              <select id="rating" name="rating" class="form-control form-control-sm">
+                <option value="">Any</option>
+                {% for r in rating_options %}<option value="{{ r }}" {% if filters.min_rating == r %}selected{% endif %}>{{ r }}+ / 10</option>{% endfor %}
+              </select>
+            </div>
+            <div class="form-group">
+              <label><strong>Show timings</strong></label>
+              <input type="date" name="show_date" class="form-control form-control-sm mb-1" value="{{ filters.show_date|date:'Y-m-d' }}" aria-label="Show date">
+              <select name="time" class="form-control form-control-sm" aria-label="Time of day">
+                <option value="">Any time of day</option>
+                {% for key, label in time_slots %}<option value="{{ key }}" {% if filters.time_slot == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+              </select>
+            </div>
+            <a href="{% url 'movie_list' %}" class="btn btn-sm btn-outline-secondary btn-block">Clear all filters</a>
+          </div></div>
+        </div>
+      </aside>
+
+      <!-- Results -->
+      <section class="col-lg-9">
+        {% if recommended %}
+        <div class="mb-4">
+          <h4 class="section-heading">{% if personalised %}Recommended for You{% else %}Trending now{% endif %}</h4>
+          <div class="row flex-nowrap overflow-auto pb-2 rec-row">
+            {% for movie in recommended %}<div class="col-8 col-sm-5 col-md-4">{% include "movies/_movie_card.html" %}</div>{% endfor %}
+          </div>
+        </div>
+        {% endif %}
+        <div id="results">{% include "movies/_results.html" %}</div>
+      </section>
+    </div>
+    </form>
 </div>
 
-<!-- Bootstrap JS and dependencies -->
-<script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.5.3/dist/umd/popper.min.js"></script>
-<script src="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
-
-<!-- Font Awesome -->
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.3/css/all.min.css">
-
 <style>
-    .card {
-        transition: transform 0.3s ease-in-out, box-shadow 0.3s ease-in-out;
-    }
-    .card:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 4px 15px rgba(0,0,0,0.1) !important;
-    }
+  .movie-card { transition: transform .3s ease-in-out, box-shadow .3s ease-in-out; }
+  .movie-card:hover { transform: translateY(-5px); box-shadow: 0 4px 15px rgba(0,0,0,.1) !important; }
+  .filter-scroll { max-height: 130px; overflow-y: auto; }
+  .section-heading { border-bottom: 2px solid #007bff; padding-bottom: 6px; margin-bottom: 14px; }
+  #results.loading { opacity: .5; transition: opacity .15s; }
+  @media (max-width: 576px) { .movie-card img { height: 240px !important; } }
 </style>
 
 <script>
-    $(document).ready(function() {
-        // Add animation to cards on hover
-        $('.card').hover(
-            function() { $(this).addClass('shadow'); },
-            function() { $(this).removeClass('shadow'); }
-        );
+(function () {
+  var form = document.getElementById('filterForm');
+  var results = document.getElementById('results');
+  var timer;
 
-        // Implement client-side filtering
-        $('input[name="search"]').on('input', function() {
-            var searchTerm = $(this).val().toLowerCase();
-            $('#movieList .col-md-4').each(function() {
-                var movieTitle = $(this).find('.card-title').text().toLowerCase();
-                if (movieTitle.includes(searchTerm)) {
-                    $(this).show();
-                } else {
-                    $(this).hide();
-                }
-            });
-        });
+  function queryString(extra) {
+    var params = new URLSearchParams();
+    new FormData(form).forEach(function (value, key) { if (value !== '') { params.append(key, value); } });
+    if (extra) { Object.keys(extra).forEach(function (k) { params.set(k, extra[k]); }); }
+    return params.toString();
+  }
+
+  function load(qs) {
+    results.classList.add('loading');
+    fetch('{% url "movie_list" %}?' + qs, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+      .then(function (r) { return r.text(); })
+      .then(function (html) {
+        results.innerHTML = html;
+        results.classList.remove('loading');
+        history.replaceState(null, '', qs ? '?' + qs : location.pathname);
+      })
+      .catch(function () { results.classList.remove('loading'); form.submit(); });
+  }
+
+  // narrow the theater list to the selected city
+  var city = document.getElementById('city'), theater = document.getElementById('theater');
+  function syncTheaters() {
+    Array.prototype.forEach.call(theater.options, function (o) {
+      if (!o.value) { return; }
+      o.hidden = !!city.value && o.dataset.city !== city.value;
+      if (o.hidden && o.selected) { theater.value = ''; }
     });
+  }
+  city.addEventListener('change', syncTheaters); syncTheaters();
+
+  form.addEventListener('submit', function (e) { e.preventDefault(); clearTimeout(timer); load(queryString()); });
+  form.addEventListener('change', function () { load(queryString()); });
+  form.querySelector('input[name=search]').addEventListener('input', function () {
+    clearTimeout(timer); timer = setTimeout(function () { load(queryString()); }, 350);
+  });
+  results.addEventListener('click', function (e) {
+    var link = e.target.closest('a[data-page]');
+    if (!link) { return; }
+    e.preventDefault();
+    load(link.getAttribute('href').replace(/^\?/, ''));
+    results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+})();
 </script>
-<!-- <h1>Movies</h1>
-<ul>
-    {% for movie in movies%}
-    <li>
-        <img src="{{movie.image.url}}" alt="image" >
-        <strong>{{movie.name}}</strong>{{movie.rating}}
-        <p>Cast:{{movie.cast}}</p>
-        <a href="{% url 'theater_list' movie.id %}">View Theaters</a>
-    </li>
-    {% endfor %}
-</ul> -->
 {% endblock %}
