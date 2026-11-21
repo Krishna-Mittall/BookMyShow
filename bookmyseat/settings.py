@@ -33,7 +33,8 @@ def env_list(name, default=''):
 SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-local-development-key-change-me')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = env_bool('DEBUG', True)
+# Vercel sets VERCEL=1, so a deployment is never in debug mode unless DEBUG=True is set explicitly.
+DEBUG = env_bool('DEBUG', not os.environ.get('VERCEL'))
 
 ALLOWED_HOSTS = env_list('ALLOWED_HOSTS', '.vercel.app,localhost,127.0.0.1,testserver')
 CSRF_TRUSTED_ORIGINS = env_list('CSRF_TRUSTED_ORIGINS', 'https://*.vercel.app')
@@ -58,10 +59,6 @@ INSTALLED_APPS = [
 ]
 
 CLOUDINARY_ENABLED = bool(os.environ.get('CLOUDINARY_URL'))
-if CLOUDINARY_ENABLED:
-    # Must come before staticfiles so that collectstatic picks the right storage.
-    INSTALLED_APPS = ['cloudinary_storage'] + INSTALLED_APPS + ['cloudinary']
-
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
@@ -149,7 +146,8 @@ if 'test' in sys.argv[1:2]:
 
 STORAGES = {
     'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
-    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'},
+    # Vercel runs collectstatic itself and serves the files from its CDN; WhiteNoise serves them everywhere else.
+    'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
 }
 if CLOUDINARY_ENABLED:
     # Vercel's filesystem is read-only/ephemeral, so uploaded posters live on Cloudinary.

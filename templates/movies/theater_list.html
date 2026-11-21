@@ -134,7 +134,6 @@
 }
   </style>
   
-  <body>
     <div class="container">
       <!-- Movie Title -->
       <div class="movie-title">Movie - <a href="{% url 'movie_detail' movie.id %}">{{ movie.name }}</a></div>
@@ -192,14 +191,4 @@
         <i class="fas fa-circle text-warning"></i> Cancellable up to 2 hours before the show
       </div>
     </div>
-  </body>
-<!-- <h1>Theater for {{movie.name}}</h1>
-<ul>
-  {% for theater in theaters %}
-  <li>
-    <strong>{{theater.name}}</strong>{{theater.time}}
-    <a href="{% url 'book_seats' theater.id %}">View Seats</a>
-  </li>
-  {% endfor %}
-</ul> -->
 {% endblock %}
