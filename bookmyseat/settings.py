@@ -193,6 +193,10 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'movies.tasks.resend_pending_ticket_emails',
         'schedule': 300.0,
     },
+    'retry-pending-refunds': {
+        'task': 'payments.tasks.retry_pending_refunds_task',
+        'schedule': 300.0,
+    },
 }
 if CELERY_BROKER_URL.startswith('rediss://'):
     CELERY_BROKER_USE_SSL = {'ssl_cert_reqs': ssl.CERT_NONE}

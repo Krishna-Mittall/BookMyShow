@@ -1,86 +1,82 @@
-{% extends "users/basic.html" %} {% block content %}
-<div class="container mt-5">
+{% extends "users/basic.html" %}
+{% block title %}Select seats - {{ show.movie.name }}{% endblock %}
+{% block content %}
+<div class="container mt-4">
   <div class="row">
-    <div class="col-lg-8 mx-auto">
+    <div class="col-lg-9 mx-auto">
+
+      {% if messages %}
+        {% for message in messages %}
+          <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show" role="alert">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+
       <!-- Movie and Theater Info -->
       <div class="card mb-4">
         <div class="card-body">
-          <div
-            class="d-flex justify-content-between align-items-center flex-wrap"
-          >
-            <div>
-              <h4 class="card-title">{{ theaters.movie.name }}</h4>
-              <p class="card-text text-muted">
-                {{ theaters.name }} | {{ theaters.time }}
+          <div class="d-flex justify-content-between align-items-center flex-wrap">
+            <div class="mb-2 mb-sm-0">
+              <h4 class="card-title mb-1">{{ show.movie.name }}</h4>
+              <p class="card-text text-muted mb-0">
+                {{ show.screen.theater.name }}, {{ show.screen.theater.city.name }} &middot; {{ show.screen.name }}
+                &middot; {{ show.start_time|date:"D, d M Y" }} {{ show.start_time|date:"h:i A" }}
               </p>
             </div>
-            <div class="mt-2 mt-sm-0">
-              <button class="btn btn-outline-primary me-2 mb-2 mb-sm-0">
-                2D
-              </button>
-              <button class="btn btn-outline-primary me-2 mb-2 mb-sm-0">
-                3D
-              </button>
-              <button class="btn btn-outline-primary mb-2 mb-sm-0">
-                IMAX 3D
-              </button>
-              <button class="btn btn-outline-primary mb-2 mb-sm-0">
-                {{seats|length}} Tickets
-              </button>
+            <div>
+              <span class="badge badge-pill badge-primary p-2">{{ show.screen.screen_format }}</span>
+              <span class="badge badge-pill badge-light border p-2">&#8377;{{ show.price|floatformat:"-2" }} / seat</span>
             </div>
           </div>
         </div>
       </div>
 
+      <!-- hold banner -->
+      <div id="holdBanner" class="alert alert-info d-flex justify-content-between align-items-center flex-wrap {% if not hold %}d-none{% endif %}">
+        <span>Your seats are held for <strong id="holdTimer">--:--</strong>. Change the selection below or
+          <a href="{% url 'checkout' hold.booking_id|default:'x' %}" id="holdCheckoutLink" class="alert-link">continue to payment</a>.</span>
+      </div>
+
       <!-- Seat Selection -->
       <div class="card">
         <div class="card-body">
-          <h5 class="card-title text-center mb-4">Select Your Seats</h5>
+          <h5 class="card-title text-center mb-3">Select Your Seats</h5>
           <div class="screen">All eyes this way please!</div>
 
-          <form method="POST">
+          <form method="POST" id="seatForm" data-status-url="{% url 'seat_status' show.id %}" data-price="{{ show.price }}">
             {% csrf_token %}
-            <div class="d-flex justify-content-center flex-wrap mb-4">
-              {% for seat in seats %}
-              <div class="seat {% if seat.is_booked %}sold{% endif %}">
-                {% if not seat.is_booked %}
-                <input
-                  type="checkbox"
-                  name="seats"
-                  value="{{ seat.id }}"
-                  class="d-none"
-                  id="seat-{{ seat.id }}"
-                />
-                <label
-                  for="seat-{{ seat.id }}"
-                  class="w-100 h-100 d-flex align-items-center justify-content-center"
-                  >{{ seat.seat_number }}</label
-                >
-                {% else %} {{ seat.seat_number }} {% endif %}
+            <div class="seat-map" id="seatMap">
+              {% for row, items in rows %}
+              <div class="seat-row">
+                <span class="row-label">{{ row }}</span>
+                <div class="seat-row-seats">
+                  {% for seat, state in items %}
+                  <label class="seat state-{{ state }}" data-seat="{{ seat.id }}" data-state="{{ state }}" title="{{ seat.seat_number }}">
+                    <input type="checkbox" name="seats" value="{{ seat.id }}" class="d-none"
+                           {% if state == 'mine' %}checked{% endif %}
+                           {% if state == 'booked' or state == 'reserved' %}disabled{% endif %}>
+                    <span>{{ seat.number }}</span>
+                  </label>
+                  {% endfor %}
+                </div>
               </div>
               {% endfor %}
             </div>
 
             <!-- Seat Legend -->
-            <div class="d-flex justify-content-center mb-4">
-              <div class="d-flex align-items-center me-4">
-                <div class="seat" style="background-color: white"></div>
-                <span class="ms-2">Available</span>
-              </div>
-              <div class="d-flex align-items-center me-4">
-                <div class="seat selected"></div>
-                <span class="ms-2">Selected</span>
-              </div>
-              <div class="d-flex align-items-center">
-                <div class="seat sold"></div>
-                <span class="ms-2">Sold</span>
-              </div>
+            <div class="legend d-flex justify-content-center flex-wrap my-4">
+              <div class="legend-item"><div class="seat state-available"></div><span>Available</span></div>
+              <div class="legend-item"><div class="seat state-selected"></div><span>Selected</span></div>
+              <div class="legend-item"><div class="seat state-reserved"></div><span>Reserved (held by someone)</span></div>
+              <div class="legend-item"><div class="seat state-booked"></div><span>Booked</span></div>
             </div>
 
-            <!-- Book Button -->
-            <div class="text-center">
-              <button type="submit" class="btn btn-success btn-lg">
-                Book Selected Seats
+            <div class="d-flex justify-content-between align-items-center flex-wrap summary-bar">
+              <div class="mb-2 mb-sm-0">
+                <strong id="selCount">0</strong> seat(s) selected &middot; Total <strong>&#8377;<span id="selTotal">0</span></strong>
+                <div class="small text-muted"><span id="availCount"></span> available live &middot; seats are held for 2 minutes once you continue</div>
+              </div>
+              <button type="submit" id="payBtn" class="btn btn-success btn-lg" disabled>
+                {% if hold %}Update selection &amp; pay{% else %}Reserve &amp; pay{% endif %}
               </button>
             </div>
           </form>
@@ -89,82 +85,115 @@
     </div>
   </div>
 </div>
+
+<div id="seatToast" class="seat-toast d-none"></div>
+
 <style>
-  body {
-    font-family: Arial, sans-serif;
-  }
-  .seat {
-    width: 30px;
-    height: 30px;
-    border: 1px solid #28a745;
-    margin: 3px;
-    text-align: center;
-    line-height: 30px;
-    cursor: pointer;
-    border-radius: 5px;
-    transition: background-color 0.3s, color 0.3s;
-  }
-  .seat:hover {
-    background-color: #28a745;
-    color: white;
-  }
-  .seat.selected {
-    background-color: #28a745;
-    color: white;
-  }
-  .seat.sold {
-    background-color: #ccc;
-    cursor: not-allowed;
-  }
-  .screen {
-    margin: 20px 0;
-    background-color: #ccc;
-    height: 50px;
-    text-align: center;
-    line-height: 50px;
-    color: #666;
-  }
-  .footer {
-    background-color: #333;
-    color: #ccc;
-    padding: 20px 0;
-  }
-  .footer a {
-    color: #ccc;
-    text-decoration: none;
-  }
-  .footer a:hover {
-    text-decoration: underline;
-  }
-  .footer .col-md-2,
-  .footer .col-md-3 {
-    margin-bottom: 20px;
-  }
-  .footer .social-icons i {
-    font-size: 20px;
-    margin: 0 10px;
+  body { font-family: Arial, sans-serif; }
+  .screen { margin: 10px 0 24px; background: linear-gradient(#ddd, #f4f4f4); height: 44px; line-height: 44px;
+            text-align: center; color: #666; border-radius: 0 0 60% 60% / 0 0 30px 30px; }
+  .seat-map { overflow-x: auto; padding-bottom: 6px; }
+  .seat-row { display: flex; align-items: center; justify-content: center; min-width: max-content; margin: 0 auto; }
+  .row-label { width: 26px; font-weight: 600; color: #777; text-align: center; }
+  .seat-row-seats { display: flex; }
+  .seat { width: 34px; height: 34px; border: 1px solid #28a745; margin: 3px; text-align: center; line-height: 32px;
+          cursor: pointer; border-radius: 6px; font-size: 12px; background: #fff; user-select: none;
+          transition: background-color .2s, color .2s, transform .1s; }
+  .seat span { display: block; pointer-events: none; }
+  .seat.state-available:hover { background-color: #d4edda; }
+  .seat.state-selected, .seat.state-mine.is-selected, .seat.is-selected { background-color: #28a745; color: #fff; }
+  .seat.state-mine { border-color: #007bff; }
+  .seat.state-reserved { background-color: #ffc107; border-color: #e0a800; cursor: not-allowed; color: #6b5200; }
+  .seat.state-booked { background-color: #ccc; border-color: #bbb; color: #888; cursor: not-allowed; }
+  .legend-item { display: flex; align-items: center; margin: 4px 14px; font-size: 14px; }
+  .legend-item .seat { cursor: default; margin-right: 8px; width: 26px; height: 26px; line-height: 24px; }
+  .summary-bar { border-top: 1px solid #eee; padding-top: 16px; }
+  .seat-toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #343a40; color: #fff;
+                padding: 10px 18px; border-radius: 6px; z-index: 1050; max-width: 90%; text-align: center; }
+  @media (max-width: 576px) {
+    .seat { width: 28px; height: 28px; line-height: 26px; font-size: 11px; margin: 2px; }
+    .row-label { width: 20px; }
+    #payBtn { width: 100%; }
   }
 </style>
-<!-- <h1>Seats for {{theater.name}} - {{theater.movie.name}}</h1>
-{% if error %}
-<p style="color:red;">{{error}}</p>
-{% endif %}
-<form method="POST">
-    {% csrf_token %}
-    <ul>
-        {% for seat in seats %}
-        <li>
-          Seats{{seat.seat_number}}:
-          {% if seat.is_booked %}
-          <strong>Booked seat {{seat.seat_number}}</strong>
-          {% else %}
-          <input type="checkbox" name="seats" value="{{seat.id}}">
-          <strong>Available seat {{seat.seat_number}}</strong>
-          {% endif%}
-        </li>
-        {% endfor %}
-      </ul>
-      <button type="submit">Book selected seats</button>
-</form> -->
 
+<script>
+(function () {
+  var form = document.getElementById('seatForm');
+  var map = document.getElementById('seatMap');
+  var payBtn = document.getElementById('payBtn');
+  var price = parseFloat(form.dataset.price);
+  var holdSeconds = {% if hold_seconds is None %}null{% else %}{{ hold_seconds }}{% endif %};
+  var holdBooking = "{{ hold.booking_id|default:'' }}";
+
+  function seats() { return Array.prototype.slice.call(map.querySelectorAll('.seat')); }
+
+  function paint(label) {
+    var input = label.querySelector('input');
+    var state = label.dataset.state;
+    label.classList.remove('state-available', 'state-reserved', 'state-booked', 'state-mine', 'is-selected');
+    label.classList.add('state-' + state);
+    var blocked = (state === 'booked' || state === 'reserved');
+    input.disabled = blocked;
+    if (blocked) { input.checked = false; }
+    if (input.checked) { label.classList.add('is-selected'); }
+  }
+
+  function summary() {
+    var n = map.querySelectorAll('input:checked').length;
+    document.getElementById('selCount').textContent = n;
+    document.getElementById('selTotal').textContent = (n * price).toFixed(price % 1 ? 2 : 0);
+    payBtn.disabled = n === 0;
+  }
+
+  function toast(msg) {
+    var el = document.getElementById('seatToast');
+    el.textContent = msg; el.classList.remove('d-none');
+    clearTimeout(toast.t); toast.t = setTimeout(function () { el.classList.add('d-none'); }, 4000);
+  }
+
+  map.addEventListener('change', function (e) {
+    if (e.target.matches('input')) { paint(e.target.closest('.seat')); summary(); }
+  });
+  seats().forEach(paint); summary();
+
+  // ---- live availability (polling) ----
+  function poll() {
+    fetch(form.dataset.statusUrl, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        var lost = [];
+        seats().forEach(function (label) {
+          var input = label.querySelector('input');
+          var next = data.seats[label.dataset.seat];
+          if (!next || next === label.dataset.state) { return; }
+          if (input.checked && (next === 'booked' || next === 'reserved')) { lost.push(label.getAttribute('title')); }
+          label.dataset.state = next;
+          paint(label);
+        });
+        if (lost.length) { toast('Seat ' + lost.join(', ') + ' was just taken by someone else.'); }
+        summary();
+        document.getElementById('availCount').textContent = data.counts.available + data.counts.mine;
+        if (data.hold_seconds !== null) { holdSeconds = data.hold_seconds; }
+        else if (holdSeconds !== null) { holdSeconds = null; location.reload(); }
+      })
+      .catch(function () { /* offline: try again next tick */ });
+  }
+  setInterval(poll, 3000); poll();
+
+  // ---- hold countdown ----
+  var banner = document.getElementById('holdBanner');
+  function tick() {
+    if (holdSeconds === null) { return; }
+    banner.classList.remove('d-none');
+    if (holdSeconds <= 0) { toast('Your hold expired - seats were released.'); holdSeconds = null; setTimeout(function () { location.reload(); }, 1200); return; }
+    var m = Math.floor(holdSeconds / 60), s = holdSeconds % 60;
+    document.getElementById('holdTimer').textContent = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+    holdSeconds -= 1;
+  }
+  setInterval(tick, 1000); tick();
+
+  form.addEventListener('submit', function () { payBtn.disabled = true; payBtn.textContent = 'Reserving...'; });
+})();
+</script>
 {% endblock %}

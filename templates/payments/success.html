@@ -1,0 +1,38 @@
+{% extends "users/basic.html" %}
+{% block title %}Booking confirmed{% endblock %}
+{% block content %}
+<div class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-lg-6">
+      <div class="card shadow-sm text-center">
+        <div class="card-body p-4">
+          {% if booking.status == 'confirmed' %}
+            <i class="fas fa-check-circle fa-4x text-success mb-3"></i>
+            <h3>Booking confirmed!</h3>
+            <p class="text-muted">A PDF ticket is being e-mailed to <strong>{{ booking.user.email|default:"your account" }}</strong>.</p>
+          {% elif booking.status == 'cancelled' %}
+            <i class="fas fa-ban fa-4x text-secondary mb-3"></i><h3>Booking cancelled</h3>
+          {% else %}
+            <i class="fas fa-spinner fa-spin fa-3x text-primary mb-3"></i>
+            <h3>Waiting for payment confirmation</h3>
+            <p class="text-muted">This page does not update by itself; check your <a href="{% url 'profile' %}">profile</a> in a minute.</p>
+          {% endif %}
+          <table class="table table-sm text-left mt-3">
+            <tr><th>Movie</th><td>{{ booking.show.movie.name }}</td></tr>
+            <tr><th>Theater / Screen</th><td>{{ booking.show.screen.theater.name }} &middot; {{ booking.show.screen.name }}</td></tr>
+            <tr><th>Show</th><td>{{ booking.show.start_time|date:"D, d M Y, h:i A" }}</td></tr>
+            <tr><th>Seats</th><td>{{ booking.seats_display }}</td></tr>
+            <tr><th>Amount</th><td>&#8377;{{ booking.total_amount|floatformat:2 }}</td></tr>
+            <tr><th>Booking ID</th><td>{{ booking.booking_id }}</td></tr>
+            {% if payment %}<tr><th>Payment reference</th><td>{{ payment.reference }}</td></tr>{% endif %}
+          </table>
+          {% if booking.can_download_ticket %}
+            <a class="btn btn-success" href="{% url 'download_ticket' booking.booking_id %}"><i class="fas fa-download"></i> Download ticket (PDF)</a>
+          {% endif %}
+          <a class="btn btn-outline-primary" href="{% url 'profile' %}">My bookings</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,34 @@
+{% extends "users/basic.html" %}
+{% block title %}Booking {{ booking.booking_id }}{% endblock %}
+{% block content %}
+<div class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-lg-6">
+      {% for message in messages %}<div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %}">{{ message }}</div>{% endfor %}
+      <div class="card shadow-sm text-center">
+        <div class="card-body p-4">
+          {% if booking.status == 'failed' %}
+            <i class="fas fa-times-circle fa-4x text-danger mb-3"></i>
+            <h4>Payment failed</h4>
+            <p class="text-muted">No money was taken for this attempt and your seats were released.</p>
+          {% elif booking.status == 'cancelled' %}
+            <i class="fas fa-ban fa-4x text-secondary mb-3"></i>
+            <h4>Payment cancelled</h4>
+            <p class="text-muted">You closed the payment window. Your seats were released.</p>
+          {% elif booking.status == 'expired' or booking.status == 'pending' %}
+            <i class="fas fa-hourglass-end fa-4x text-warning mb-3"></i>
+            <h4>Seat hold expired</h4>
+            <p class="text-muted">Seats are held for 2 minutes. They have been released for other customers.</p>
+          {% endif %}
+          <p class="mb-1"><strong>{{ booking.show.movie.name }}</strong></p>
+          <p class="text-muted">{{ booking.seats_display }} &middot; {{ booking.show.start_time|date:"d M, h:i A" }} &middot; {{ booking.show.screen.theater.name }}</p>
+          <form method="post" action="{% url 'payment_retry' booking.booking_id %}" class="d-inline">
+            {% csrf_token %}<button class="btn btn-success">Retry payment (same seats)</button>
+          </form>
+          <a href="{% url 'book_seats' booking.show_id %}" class="btn btn-outline-primary">Choose seats again</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

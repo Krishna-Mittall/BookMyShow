@@ -1,0 +1,109 @@
+{% extends "users/basic.html" %}
+{% block title %}Checkout - {{ booking.show.movie.name }}{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="row justify-content-center">
+    <div class="col-lg-7">
+      {% for message in messages %}<div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %}">{{ message }}</div>{% endfor %}
+
+      <div class="card shadow-sm mb-3">
+        <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center flex-wrap">
+          <span><i class="fas fa-ticket-alt"></i> Booking summary</span>
+          <span class="badge badge-warning p-2">Seats held for <strong id="timer">--:--</strong></span>
+        </div>
+        <div class="card-body">
+          <h4 class="mb-1">{{ booking.show.movie.name }}</h4>
+          <p class="text-muted mb-3">
+            {{ booking.show.screen.theater.name }}, {{ booking.show.screen.theater.city.name }} &middot; {{ booking.show.screen.name }}<br>
+            {{ booking.show.start_time|date:"D, d M Y" }} at {{ booking.show.start_time|date:"h:i A" }}
+          </p>
+          <table class="table table-sm mb-0">
+            <tr><th>Seats</th><td>{{ booking.seats_display }}</td></tr>
+            <tr><th>Tickets</th><td>{{ booking.seat_count }} &times; &#8377;{{ booking.show.price|floatformat:"-2" }}</td></tr>
+            <tr><th>Booking ID</th><td>{{ booking.booking_id }}</td></tr>
+            <tr class="table-active"><th>Amount payable</th><td><strong>&#8377;{{ booking.total_amount|floatformat:2 }}</strong></td></tr>
+          </table>
+        </div>
+      </div>
+
+      <div id="payMessage" class="alert alert-danger d-none"></div>
+
+      <div class="d-flex flex-wrap">
+        <button id="payBtn" class="btn btn-success btn-lg mr-2 mb-2"><i class="fas fa-lock"></i> Pay &#8377;{{ booking.total_amount|floatformat:2 }}</button>
+        <a href="{% url 'book_seats' booking.show_id %}" class="btn btn-outline-primary btn-lg mr-2 mb-2">Change seats</a>
+        <form method="post" action="{% url 'booking_cancel' booking.booking_id %}" class="mb-2">
+          {% csrf_token %}<button class="btn btn-outline-secondary btn-lg" type="submit">Cancel</button>
+        </form>
+      </div>
+      <p class="small text-muted mt-2">Payments are processed securely by Razorpay. Your booking is confirmed only after the payment is verified by our server.</p>
+    </div>
+  </div>
+</div>
+
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script>
+(function () {
+  var csrf = "{{ csrf_token }}";
+  var remaining = {{ remaining_seconds }};
+  var payBtn = document.getElementById('payBtn');
+  var box = document.getElementById('payMessage');
+  var finished = false;
+
+  function post(url, body) {
+    return fetch(url, { method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().then(function (j) { j.httpStatus = r.status; return j; }); });
+  }
+  function show(msg) { box.textContent = msg; box.classList.remove('d-none'); }
+
+  var options = {
+    key: "{{ razorpay_key }}",
+    amount: {{ amount_paise }},
+    currency: "INR",
+    name: "BookMySeat",
+    description: "{{ booking.show.movie.name|escapejs }} - {{ booking.seats_display|escapejs }}",
+    order_id: "{{ payment.razorpay_order_id }}",
+    prefill: { name: "{{ user.get_username|escapejs }}", email: "{{ user.email|escapejs }}" },
+    theme: { color: "#28a745" },
+    handler: function (resp) {
+      finished = true; payBtn.disabled = true; payBtn.textContent = 'Verifying payment...';
+      post("{% url 'payment_verify' %}", resp).then(function (data) {
+        if (data.redirect && data.ok) { window.location = data.redirect; return; }
+        show(data.message || 'Could not verify the payment.');
+        if (data.redirect) { setTimeout(function () { window.location = data.redirect; }, 3500); }
+      });
+    },
+    modal: { ondismiss: function () {
+      if (finished) { return; }
+      finished = true;
+      post("{% url 'payment_cancelled' %}", { razorpay_order_id: "{{ payment.razorpay_order_id }}" })
+        .then(function (d) { window.location = d.redirect; });
+    } }
+  };
+
+  payBtn.addEventListener('click', function (e) {
+    e.preventDefault();
+    if (!options.key || typeof Razorpay === 'undefined') { show('Payment gateway is not available. Please try again later.'); return; }
+    var rzp = new Razorpay(options);
+    rzp.on('payment.failed', function (resp) {
+      finished = true;
+      var err = resp.error || {};
+      post("{% url 'payment_failed' %}", {
+        razorpay_order_id: "{{ payment.razorpay_order_id }}",
+        razorpay_payment_id: (err.metadata || {}).payment_id || '',
+        reason: err.description || ''
+      }).then(function (d) { window.location = d.redirect; });
+    });
+    rzp.open();
+  });
+
+  function tick() {
+    if (remaining <= 0) { payBtn.disabled = true; show('Your seat hold has expired.'); setTimeout(function(){ location.reload(); }, 1500); return; }
+    var m = Math.floor(remaining / 60), s = remaining % 60;
+    document.getElementById('timer').textContent = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+    remaining -= 1; setTimeout(tick, 1000);
+  }
+  tick();
+})();
+</script>
+{% endblock %}

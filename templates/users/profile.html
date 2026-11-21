@@ -46,8 +46,12 @@
         </div>
       </div>
       
+      {% for message in messages %}
+        <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %}">{{ message }}</div>
+      {% endfor %}
+
       <!-- Bookings Card -->
-      <div class="card shadow">
+      <div class="card shadow mb-4" id="bookings">
         <div class="card-header bg-success text-white">
           <h4 class="mb-0"><i class="fas fa-ticket-alt me-2"> </i> Your Bookings</h4>
         </div>
@@ -55,25 +59,91 @@
           {% if bookings %}
             <div class="row row-cols-1 row-cols-md-2 g-4">
               {% for booking in bookings %}
-                <div class="col">
+                <div class="col mb-3">
                   <div class="card h-100 border-0 shadow-sm">
                     <div class="card-body">
-                      <h5 class="card-title">{{ booking.movie.name }}</h5>
+                      <div class="d-flex justify-content-between align-items-start">
+                        <h5 class="card-title">{{ booking.show.movie.name }}</h5>
+                        <span class="badge badge-{% if booking.status == 'confirmed' %}success{% elif booking.status == 'pending' %}warning{% elif booking.status == 'cancelled' %}secondary{% else %}danger{% endif %}">{{ booking.get_status_display }}</span>
+                      </div>
                       <p class="card-text">
-                        <i class="fas fa-film me-2 text-muted"> </i>  {{ booking.theater.name }}<br>
-                        <i class="fas fa-chair me-2 text-muted"> </i>  Seat: {{ booking.seat.seat_number }}<br>
-                        <i class="far fa-clock me-2 text-muted"> </i>  {{ booking.booked_at|date:"F d, Y H:i" }}
+                        <i class="fas fa-film me-2 text-muted"> </i>  {{ booking.show.screen.theater.name }}, {{ booking.show.screen.theater.city.name }} &middot; {{ booking.show.screen.name }}<br>
+                        <i class="far fa-clock me-2 text-muted"> </i>  {{ booking.show.start_time|date:"D, d M Y, h:i A" }}<br>
+                        <i class="fas fa-chair me-2 text-muted"> </i>  Seats: {{ booking.seats_display }} ({{ booking.seat_count }})<br>
+                        <i class="fas fa-rupee-sign me-2 text-muted"> </i>  {{ booking.total_amount|floatformat:2 }}<br>
+                        <small class="text-muted">ID {{ booking.booking_id }}</small>
                       </p>
+                      <div class="d-flex flex-wrap">
+                        {% if booking.can_download_ticket %}
+                          <a class="btn btn-sm btn-success mr-1 mb-1" href="{% url 'download_ticket' booking.booking_id %}"><i class="fas fa-download"></i> Ticket PDF</a>
+                        {% endif %}
+                        {% if booking.hold_active %}
+                          <a class="btn btn-sm btn-warning mr-1 mb-1" href="{% url 'checkout' booking.booking_id %}">Complete payment</a>
+                        {% endif %}
+                        {% if booking.can_cancel %}
+                          <form method="post" action="{% url 'booking_cancel' booking.booking_id %}" class="mb-1" onsubmit="return confirm('Cancel this booking and get a refund?');">
+                            {% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Cancel</button>
+                          </form>
+                        {% endif %}
+                        {% if booking.status == 'confirmed' and booking.show_completed %}
+                          <a class="btn btn-sm btn-outline-primary mr-1 mb-1" href="{% url "movie_detail" booking.show.movie_id %}#reviews">Rate &amp; review</a>
+                        {% endif %}
+                      </div>
                     </div>
                   </div>
                 </div>
               {% endfor %}
             </div>
+            {% if bookings.paginator.num_pages > 1 %}
+            <nav><ul class="pagination justify-content-center mb-0">
+              {% if bookings.has_previous %}<li class="page-item"><a class="page-link" href="?bp={{ bookings.previous_page_number }}#bookings">&laquo;</a></li>{% endif %}
+              <li class="page-item disabled"><span class="page-link">{{ bookings.number }} / {{ bookings.paginator.num_pages }}</span></li>
+              {% if bookings.has_next %}<li class="page-item"><a class="page-link" href="?bp={{ bookings.next_page_number }}#bookings">&raquo;</a></li>{% endif %}
+            </ul></nav>
+            {% endif %}
           {% else %}
             <div class="text-center py-5">
               <i class="fas fa-ticket-alt fa-4x text-muted mb-3"></i>
               <p class="lead mb-0">No bookings yet. Time to plan your next movie night!</p>
             </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Payment history -->
+      <div class="card shadow" id="payments">
+        <div class="card-header bg-dark text-white">
+          <h4 class="mb-0"><i class="fas fa-receipt me-2"> </i> Payment History</h4>
+        </div>
+        <div class="card-body">
+          {% if payments %}
+          <div class="table-responsive">
+            <table class="table table-sm table-hover">
+              <thead><tr><th>Date</th><th>Movie</th><th>Booking</th><th>Amount</th><th>Status</th><th>Transaction ID</th></tr></thead>
+              <tbody>
+              {% for p in payments %}
+                <tr>
+                  <td class="text-nowrap">{{ p.created_at|date:"d M Y H:i" }}</td>
+                  <td>{{ p.booking.show.movie.name }}</td>
+                  <td><small>{{ p.booking.booking_id }}</small></td>
+                  <td class="text-nowrap">&#8377;{{ p.amount|floatformat:2 }}</td>
+                  <td><span class="badge badge-{% if p.status == 'success' %}success{% elif p.status == 'created' %}info{% elif p.status == 'refunded' %}primary{% elif p.status == 'cancelled' %}secondary{% else %}danger{% endif %}">{{ p.get_status_display }}</span>
+                      {% if p.failure_reason and p.status != 'success' %}<br><small class="text-muted">{{ p.failure_reason }}</small>{% endif %}</td>
+                  <td><small class="text-break">{{ p.reference }}</small></td>
+                </tr>
+              {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% if payments.paginator.num_pages > 1 %}
+          <nav><ul class="pagination justify-content-center mb-0">
+            {% if payments.has_previous %}<li class="page-item"><a class="page-link" href="?pp={{ payments.previous_page_number }}#payments">&laquo;</a></li>{% endif %}
+            <li class="page-item disabled"><span class="page-link">{{ payments.number }} / {{ payments.paginator.num_pages }}</span></li>
+            {% if payments.has_next %}<li class="page-item"><a class="page-link" href="?pp={{ payments.next_page_number }}#payments">&raquo;</a></li>{% endif %}
+          </ul></nav>
+          {% endif %}
+          {% else %}
+            <p class="text-muted mb-0">No payments yet.</p>
           {% endif %}
         </div>
       </div>

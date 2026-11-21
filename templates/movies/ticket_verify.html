@@ -1,0 +1,30 @@
+{% extends "users/basic.html" %}
+{% block title %}Ticket verification{% endblock %}
+{% block content %}
+<div class="container py-5">
+  <div class="row justify-content-center"><div class="col-md-6">
+    <div class="card shadow-sm text-center">
+      <div class="card-body p-4">
+        {% if booking and booking.status == 'confirmed' %}
+          <i class="fas fa-check-circle fa-4x text-success mb-3"></i><h3 class="text-success">Valid ticket</h3>
+        {% elif booking %}
+          <i class="fas fa-times-circle fa-4x text-danger mb-3"></i><h3 class="text-danger">Not valid ({{ booking.get_status_display }})</h3>
+        {% else %}
+          <i class="fas fa-exclamation-triangle fa-4x text-danger mb-3"></i><h3 class="text-danger">Ticket not recognised</h3>
+          <p class="text-muted">This QR code is invalid or has been tampered with.</p>
+        {% endif %}
+        {% if booking %}
+        <table class="table table-sm text-left mt-3">
+          <tr><th>Booking ID</th><td>{{ booking.booking_id }}</td></tr>
+          <tr><th>Movie</th><td>{{ booking.show.movie.name }}</td></tr>
+          <tr><th>Theater</th><td>{{ booking.show.screen.theater.name }}, {{ booking.show.screen.theater.city.name }}</td></tr>
+          <tr><th>Screen</th><td>{{ booking.show.screen.name }}</td></tr>
+          <tr><th>Show</th><td>{{ booking.show.start_time|date:"D, d M Y, h:i A" }}</td></tr>
+          <tr><th>Seats</th><td>{{ booking.seats_display }}</td></tr>
+        </table>
+        {% endif %}
+      </div>
+    </div>
+  </div></div>
+</div>
+{% endblock %}
