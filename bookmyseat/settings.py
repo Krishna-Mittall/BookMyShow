@@ -8,6 +8,7 @@ All secrets / environment specific values are read from environment variables
 """
 
 import os
+import sys
 import ssl
 from pathlib import Path
 
@@ -140,6 +141,11 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+
+if 'test' in sys.argv[1:2]:
+    # `manage.py test` uploads posters; keep them out of the project's media folder
+    import tempfile
+    MEDIA_ROOT = tempfile.mkdtemp(prefix='bookmyseat-test-media-')
 
 STORAGES = {
     'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},

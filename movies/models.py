@@ -362,13 +362,18 @@ class Booking(models.Model):
 
     class Meta:
         ordering = ['-booked_at']
-        permissions = [('view_dashboard', 'Can view the admin analytics dashboard')]
         indexes = [
             models.Index(fields=['status', 'confirmed_at'], name='booking_status_conf_idx'),
             models.Index(fields=['show', 'status'], name='booking_show_status_idx'),
             models.Index(fields=['user', '-booked_at'], name='booking_user_created_idx'),
             models.Index(fields=['status', 'expires_at'], name='booking_status_exp_idx'),
             models.Index(fields=['cancelled_at'], name='booking_cancelled_idx'),
+            # Dashboard: every revenue / trend / ranking report filters paid bookings by confirmed_at. A partial,
+            # covering index lets PostgreSQL answer them from the index alone (index-only scan).
+            models.Index(fields=['confirmed_at'], name='booking_paid_cover_idx',
+                         include=['status', 'total_amount', 'seat_count', 'show'],
+                         condition=models.Q(confirmed_at__isnull=False)),
+            models.Index(fields=['booked_at'], name='booking_booked_at_idx'),
         ]
 
     def __str__(self):

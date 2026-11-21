@@ -1,0 +1,275 @@
+{% extends 'users/basic.html' %}
+{% block title %}Analytics dashboard - BookMySeat{% endblock %}
+{% block content %}
+<style>
+  .viz { --surface:#fcfcfb; --ink:#0b0b0b; --ink-2:#52514e; --ink-3:#7a7974; --line:#e4e3df; --s1:#2a78d6; --s2:#eb6834;
+         --seq-100:#cde2fb; --seq-400:#3987e5; color:var(--ink); }
+  .viz .tile, .viz .panel { background:var(--surface); border:1px solid var(--line); border-radius:10px; }
+  .viz .tile { padding:14px 16px; height:100%; }
+  .viz .tile .label { font-size:12px; color:var(--ink-2); text-transform:uppercase; letter-spacing:.04em; }
+  .viz .tile .value { font-size:26px; font-weight:700; line-height:1.2; }
+  .viz .tile .value.hero { font-size:34px; }
+  .viz .tile .sub { font-size:12px; color:var(--ink-3); }
+  .viz .panel { padding:16px; margin-bottom:20px; }
+  .viz .panel h2 { font-size:16px; font-weight:700; margin:0 0 2px; }
+  .viz .panel .note { font-size:12px; color:var(--ink-3); margin-bottom:10px; }
+  .viz .chart-box { position:relative; height:280px; }
+  .viz .chart-box.short { height:240px; }
+  .viz .chart-box.tall { height:340px; }
+  .viz table { font-size:14px; }
+  .viz table th { font-size:12px; color:var(--ink-2); font-weight:600; border-top:0; }
+  .viz .num { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .viz .meter { background:#ecebe7; border-radius:4px; height:8px; min-width:80px; }
+  .viz .meter > span { display:block; height:8px; border-radius:4px; background:var(--s1); }
+  .viz .meter-row { display:flex; align-items:center; gap:12px; margin:8px 0; font-size:14px; }
+  .viz .meter-row .name { flex:0 0 38%; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .viz .meter-row .bar { flex:1 1 auto; }
+  .viz .meter-row .fig { flex:0 0 auto; width:64px; text-align:right; font-variant-numeric:tabular-nums; }
+  .viz .legend { display:flex; gap:16px; font-size:13px; color:var(--ink-2); margin-bottom:6px; flex-wrap:wrap; }
+  .viz .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:6px; }
+  .viz .filters label { font-size:12px; color:var(--ink-2); margin-bottom:2px; }
+  .viz details summary { cursor:pointer; font-size:13px; color:var(--ink-2); margin-top:8px; }
+  .viz .empty { color:var(--ink-3); padding:24px 0; text-align:center; }
+  @media (max-width:575px) { .viz .tile .value { font-size:21px; } .viz .tile .value.hero { font-size:26px; }
+    .viz .meter-row { flex-wrap:wrap; } .viz .meter-row .name { flex:1 0 100%; } .viz .chart-box { height:240px; } }
+</style>
+
+<div class="viz my-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+    <div>
+      <h1 class="h3 mb-0">Analytics dashboard</h1>
+      <div class="text-muted small">{{ rng.start|date:"d M Y" }} &ndash; {{ rng.end|date:"d M Y" }} ({{ rng.days }} day{{ rng.days|pluralize }}) &middot; {{ rng.group|capfirst }} view &middot; times in IST</div>
+    </div>
+    <a class="btn btn-sm btn-outline-secondary mt-2 mt-sm-0" href="{% url 'admin:index' %}">Django admin</a>
+  </div>
+
+  {% for message in rng.errors %}<div class="alert alert-warning py-2">{{ message }}</div>{% endfor %}
+
+  <form method="get" class="panel filters" id="rangeForm">
+    <div class="form-row align-items-end">
+      <div class="form-group col-6 col-md-2 mb-2">
+        <label for="range">Quick range</label>
+        <select name="range" id="range" class="form-control form-control-sm">
+          <option value="">Custom</option>
+          {% for key, label in presets %}<option value="{{ key }}" {% if rng.preset == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group col-6 col-md-2 mb-2">
+        <label for="start">From</label>
+        <input type="date" name="start" id="start" class="form-control form-control-sm" value="{{ rng.start|date:'Y-m-d' }}">
+      </div>
+      <div class="form-group col-6 col-md-2 mb-2">
+        <label for="end">To</label>
+        <input type="date" name="end" id="end" class="form-control form-control-sm" value="{{ rng.end|date:'Y-m-d' }}">
+      </div>
+      <div class="form-group col-6 col-md-2 mb-2">
+        <label for="group">Group by</label>
+        <select name="group" id="group" class="form-control form-control-sm">
+          {% for key, label in groups %}<option value="{{ key }}" {% if rng.group == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group col-12 col-md-4 mb-2">
+        <button class="btn btn-sm btn-danger" type="submit">Apply</button>
+        <a class="btn btn-sm btn-link" href="{% url 'dashboard:home' %}">Reset</a>
+      </div>
+    </div>
+  </form>
+
+  {# --- Revenue now (always today / week / month / year) --- #}
+  <div class="row mb-3">
+    <div class="col-6 col-lg-3 mb-3"><div class="tile"><div class="label">Revenue today</div><div class="value">&#8377;{{ data.tiles.today|floatformat:"0g" }}</div></div></div>
+    <div class="col-6 col-lg-3 mb-3"><div class="tile"><div class="label">This week</div><div class="value">&#8377;{{ data.tiles.week|floatformat:"0g" }}</div><div class="sub">since Monday</div></div></div>
+    <div class="col-6 col-lg-3 mb-3"><div class="tile"><div class="label">This month</div><div class="value">&#8377;{{ data.tiles.month|floatformat:"0g" }}</div></div></div>
+    <div class="col-6 col-lg-3 mb-3"><div class="tile"><div class="label">This year</div><div class="value">&#8377;{{ data.tiles.year|floatformat:"0g" }}</div></div></div>
+  </div>
+
+  {# --- Headline numbers for the selected range --- #}
+  <div class="row mb-3">
+    <div class="col-12 col-lg-4 mb-3"><div class="tile"><div class="label">Revenue in range</div><div class="value hero">&#8377;{{ data.headline.revenue|floatformat:"0g" }}</div><div class="sub">avg. booking &#8377;{{ data.headline.avg_order|floatformat:"0g" }}</div></div></div>
+    <div class="col-6 col-lg-2 mb-3"><div class="tile"><div class="label">Bookings</div><div class="value">{{ data.headline.bookings|floatformat:"0g" }}</div></div></div>
+    <div class="col-6 col-lg-2 mb-3"><div class="tile"><div class="label">Tickets sold</div><div class="value">{{ data.headline.tickets|floatformat:"0g" }}</div></div></div>
+    <div class="col-6 col-lg-2 mb-3"><div class="tile"><div class="label">Cancellation rate</div><div class="value">{{ data.cancellations.rate }}%</div><div class="sub">{{ data.cancellations.cancelled }} of {{ data.cancellations.paid }} paid</div></div></div>
+    <div class="col-6 col-lg-2 mb-3"><div class="tile"><div class="label">New users</div><div class="value">{{ data.headline.new_users|floatformat:"0g" }}</div></div></div>
+  </div>
+
+  {% if can_export %}
+  <div class="panel">
+    <h2>Export to CSV</h2>
+    <div class="note">Exports use the date range and grouping selected above. The detailed bookings file is streamed, so large ranges are fine.</div>
+    {% for key, label in exports %}
+      <a class="btn btn-sm btn-outline-secondary mb-1" href="{% url 'dashboard:export' key %}?{{ rng.query_string }}">{{ label }}</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if not has_sales %}<div class="alert alert-info">No confirmed bookings in this date range. Pick a wider range or run <code>python manage.py seed_demo</code> to load demo data.</div>{% endif %}
+
+  <div class="row">
+    <div class="col-lg-6">
+      <div class="panel">
+        <h2>Revenue ({{ rng.group }})</h2><div class="note">Confirmed bookings by payment date, in rupees</div>
+        <div class="chart-box"><canvas id="revenueChart" role="img" aria-label="Revenue per {{ rng.group }}"></canvas></div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="panel">
+        <h2>Booking trends ({{ rng.group }})</h2><div class="note">Bookings and tickets sold per period</div>
+        <div class="legend"><span><i style="background:#2a78d6"></i>Bookings</span><span><i style="background:#eb6834"></i>Tickets</span></div>
+        <div class="chart-box short"><canvas id="trendChart" role="img" aria-label="Bookings and tickets per {{ rng.group }}"></canvas></div>
+        <details><summary>View as table</summary>
+          <div class="table-responsive" style="max-height:260px"><table class="table table-sm mb-0">
+            <thead><tr><th>Period</th><th class="num">Revenue</th><th class="num">Bookings</th><th class="num">Tickets</th></tr></thead>
+            <tbody>{% for r in data.trend %}<tr><td>{{ r.label }}</td><td class="num">&#8377;{{ r.revenue|floatformat:"0g" }}</td><td class="num">{{ r.bookings }}</td><td class="num">{{ r.tickets }}</td></tr>{% endfor %}</tbody>
+          </table></div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="col-lg-6">
+      <div class="panel">
+        <h2>Most booked movies</h2><div class="note">Tickets sold in the range, top {{ data.movies|length }}</div>
+        {% if data.movies %}
+        <div class="chart-box tall"><canvas id="moviesChart" role="img" aria-label="Tickets sold per movie"></canvas></div>
+        <details><summary>View as table</summary>
+          <div class="table-responsive"><table class="table table-sm mb-0">
+            <thead><tr><th>Movie</th><th class="num">Tickets</th><th class="num">Bookings</th><th class="num">Revenue</th></tr></thead>
+            <tbody>{% for m in data.movies %}<tr><td>{{ m.name }}</td><td class="num">{{ m.tickets }}</td><td class="num">{{ m.bookings }}</td><td class="num">&#8377;{{ m.revenue|floatformat:"0g" }}</td></tr>{% endfor %}</tbody>
+          </table></div>
+        </details>
+        {% else %}<div class="empty">No sales in this range.</div>{% endif %}
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="panel">
+        <h2>Top theaters</h2><div class="note">By revenue in the range, with occupancy of the shows they held</div>
+        {% if data.theaters.top %}
+        <div class="table-responsive"><table class="table table-sm mb-0">
+          <thead><tr><th>Theater</th><th style="width:30%">Revenue</th><th class="num">Tickets</th><th class="num">Occupancy</th></tr></thead>
+          <tbody>{% for t in data.theaters.top %}
+            <tr><td>{{ t.name }}<div class="text-muted small">{{ t.city }}</div></td>
+                <td><div class="meter" role="img" aria-label="{{ t.name }} revenue"><span style="width:{% widthratio t.revenue max_theater_revenue 100 %}%"></span></div><div class="small num">&#8377;{{ t.revenue|floatformat:"0g" }}</div></td>
+                <td class="num">{{ t.tickets }}</td><td class="num">{% if t.occupancy is None %}&ndash;{% else %}{{ t.occupancy }}%{% endif %}</td></tr>
+          {% endfor %}</tbody>
+        </table></div>
+        {% else %}<div class="empty">No data in this range.</div>{% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="col-lg-6">
+      <div class="panel">
+        <h2>Occupancy per theater</h2><div class="note">Seats sold / seats offered, for shows that started in the range</div>
+        {% for t in data.theaters.occupancy %}
+          <div class="meter-row"><div class="name" title="{{ t.name }}, {{ t.city }}">{{ t.name }}</div>
+            <div class="bar"><div class="meter" role="img" aria-label="{{ t.name }} occupancy {{ t.occupancy }} percent"><span style="width:{{ t.occupancy }}%"></span></div></div>
+            <div class="fig">{{ t.occupancy }}%</div></div>
+        {% empty %}<div class="empty">No shows have started in this range.</div>{% endfor %}
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="panel">
+        <h2>Peak hours</h2>
+        <div class="note">{% if peak_hour %}Most bookings are made around <strong>{{ peak_hour.label }}</strong> ({{ peak_hour.bookings }} bookings).{% else %}Bookings made per hour of the day{% endif %}</div>
+        <div class="legend"><span><i style="background:#2a78d6"></i>Bookings made</span><span><i style="background:#eb6834"></i>Tickets for shows starting</span></div>
+        <div class="chart-box short"><canvas id="hoursChart" role="img" aria-label="Bookings made and tickets by show start per hour of day"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="col-lg-6">
+      <div class="panel">
+        <h2>Cancellations &amp; refunds</h2>
+        <div class="note">Of {{ data.cancellations.paid }} bookings paid in the range, {{ data.cancellations.cancelled }} were cancelled afterwards ({{ data.cancellations.rate }}%).</div>
+        <div class="row mb-2">
+          <div class="col-6"><div class="tile"><div class="label">Cancelled tickets</div><div class="value">{{ data.cancellations.cancelled_tickets }}</div></div></div>
+          <div class="col-6"><div class="tile"><div class="label">Cancelled amount</div><div class="value">&#8377;{{ data.cancellations.cancelled_amount|floatformat:"0g" }}</div></div></div>
+        </div>
+        <table class="table table-sm mb-3">
+          <thead><tr><th>Refunds</th><th class="num">Count</th><th class="num">Amount</th></tr></thead>
+          <tbody>{% for r in data.cancellations.refunds %}<tr><td>{{ r.status }}</td><td class="num">{{ r.count }}</td><td class="num">&#8377;{{ r.amount|floatformat:"0g" }}</td></tr>{% endfor %}
+            <tr><th>Total</th><th></th><th class="num">&#8377;{{ data.cancellations.refund_total|floatformat:"0g" }}</th></tr></tbody>
+        </table>
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Bookings that were never paid</th><th class="num">Count</th></tr></thead>
+          <tbody>{% for r in data.cancellations.unpaid %}<tr><td>{{ r.status }}</td><td class="num">{{ r.count }}</td></tr>{% endfor %}</tbody>
+        </table>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="panel">
+        <h2>User growth ({{ rng.group }})</h2><div class="note">New registrations per period and the running total</div>
+        <div class="chart-box short"><canvas id="newUsersChart" role="img" aria-label="New users per {{ rng.group }}"></canvas></div>
+        <div class="chart-box short mt-3"><canvas id="totalUsersChart" role="img" aria-label="Total users over time"></canvas></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script id="chart-data" type="application/json">{{ charts_json|safe }}</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+  // preset dropdown: choosing a preset clears the custom dates and submits
+  var form = document.getElementById('rangeForm');
+  form.range.addEventListener('change', function () {
+    if (this.value) { form.start.value = ''; form.end.value = ''; form.submit(); }
+  });
+  [form.start, form.end].forEach(function (el) { el.addEventListener('change', function () { form.range.value = ''; }); });
+
+  if (typeof Chart === 'undefined') { return; }           // CDN blocked: the tables above still carry the data
+  var d = JSON.parse(document.getElementById('chart-data').textContent);
+  var BLUE = '#2a78d6', ORANGE = '#eb6834', INK2 = '#52514e', GRID = '#e4e3df';
+  Chart.defaults.font.family = 'Arial, sans-serif';
+  Chart.defaults.color = INK2;
+  var rupee = function (v) { return '₹' + Number(v).toLocaleString('en-IN'); };
+  var base = { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+               plugins: { legend: { display: false } } };
+  var xAxis = { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12 } };
+  var yAxis = function (cb) { return { beginAtZero: true, grid: { color: GRID }, border: { display: false },
+                                       ticks: { precision: 0, callback: cb } }; };
+  var bars = function (color) { return { backgroundColor: color, borderRadius: { topLeft: 4, topRight: 4 },
+                                         maxBarThickness: 28, borderSkipped: 'bottom' }; };
+  var line = function (color) { return { borderColor: color, backgroundColor: color, borderWidth: 2, pointRadius: d.trend.labels.length > 40 ? 0 : 3,
+                                         pointHoverRadius: 5, tension: 0.2 }; };
+
+  new Chart('revenueChart', { type: 'bar',
+    data: { labels: d.trend.labels, datasets: [Object.assign({ label: 'Revenue', data: d.trend.revenue }, bars(BLUE))] },
+    options: Object.assign({}, base, { scales: { x: xAxis, y: yAxis(rupee) },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return ' ' + rupee(c.parsed.y); } } } } }) });
+
+  new Chart('trendChart', { type: 'line',
+    data: { labels: d.trend.labels, datasets: [
+      Object.assign({ label: 'Bookings', data: d.trend.bookings }, line(BLUE)),
+      Object.assign({ label: 'Tickets', data: d.trend.tickets }, line(ORANGE))] },
+    options: Object.assign({}, base, { scales: { x: xAxis, y: yAxis() } }) });
+
+  var moviesEl = document.getElementById('moviesChart');
+  if (moviesEl) {
+    new Chart(moviesEl, { type: 'bar',
+      data: { labels: d.movies.labels, datasets: [Object.assign({ label: 'Tickets', data: d.movies.tickets }, bars(BLUE),
+        { borderRadius: { topRight: 4, bottomRight: 4 }, borderSkipped: 'start' })] },
+      options: Object.assign({}, base, { indexAxis: 'y', interaction: { mode: 'nearest', intersect: true },
+        scales: { x: yAxis(), y: { grid: { display: false }, ticks: { autoSkip: false, callback: function (v) {
+          var s = this.getLabelForValue(v); return s.length > 24 ? s.slice(0, 23) + '…' : s; } } } } }) });
+  }
+
+  new Chart('hoursChart', { type: 'bar',
+    data: { labels: d.hours.labels, datasets: [
+      Object.assign({ label: 'Bookings made', data: d.hours.bookings }, bars(BLUE), { maxBarThickness: 12 }),
+      Object.assign({ label: 'Tickets for shows starting', data: d.hours.shows }, bars(ORANGE), { maxBarThickness: 12 })] },
+    options: Object.assign({}, base, { scales: { x: Object.assign({}, xAxis, { ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 8 } }), y: yAxis() } }) });
+
+  new Chart('newUsersChart', { type: 'bar',
+    data: { labels: d.users.labels, datasets: [Object.assign({ label: 'New users', data: d.users.new }, bars(BLUE))] },
+    options: Object.assign({}, base, { scales: { x: xAxis, y: yAxis() } }) });
+
+  new Chart('totalUsersChart', { type: 'line',
+    data: { labels: d.users.labels, datasets: [Object.assign({ label: 'Total users', data: d.users.total }, line(BLUE))] },
+    options: Object.assign({}, base, { scales: { x: xAxis, y: Object.assign(yAxis(), { beginAtZero: false }) } }) });
+})();
+</script>
+{% endblock %}
