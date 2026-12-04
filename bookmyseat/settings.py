@@ -202,6 +202,10 @@ CELERY_BEAT_SCHEDULE = {
         'schedule': 300.0,
     },
 }
+# Optional: keep a demo timetable ahead of today (0 = off; administrators then manage shows by hand).
+AUTO_EXTEND_SHOWS_DAYS = int(os.environ.get('AUTO_EXTEND_SHOWS_DAYS', 0))
+if AUTO_EXTEND_SHOWS_DAYS > 0:
+    CELERY_BEAT_SCHEDULE['top-up-shows'] = {'task': 'movies.tasks.top_up_shows', 'schedule': 6 * 3600.0}
 if CELERY_BROKER_URL.startswith('rediss://'):
     CELERY_BROKER_USE_SSL = {'ssl_cert_reqs': ssl.CERT_NONE}
 

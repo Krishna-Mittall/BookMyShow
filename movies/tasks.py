@@ -3,6 +3,7 @@
 * ``send_ticket_email``  - e-mails the PDF ticket; retried automatically with exponential back-off.
 * ``release_expired_holds_task`` - periodic tidy-up of 2 minute seat holds.
 * ``resend_pending_ticket_emails`` - safety net for tickets that could not even be queued.
+* ``top_up_shows`` - optional (``AUTO_EXTEND_SHOWS_DAYS``): keeps the demo timetable ahead of today.
 """
 import logging
 from datetime import timedelta
@@ -99,3 +100,11 @@ def resend_pending_ticket_emails():
         if queue_ticket_email(pk):
             count += 1
     return count
+
+
+@shared_task
+def top_up_shows():
+    """Daily: repeat each screen's weekly timetable so a demo site always has bookable shows."""
+    from .scheduling import extend_shows
+    days = settings.AUTO_EXTEND_SHOWS_DAYS
+    return extend_shows(days) if days > 0 else 0

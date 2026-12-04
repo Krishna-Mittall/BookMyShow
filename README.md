@@ -131,5 +131,6 @@ See [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md) (query design, indexes, measure
 
 | Command | Purpose |
 |---|---|
+| `extend_shows [--days 21]` | repeats each screen's weekly timetable so there are always bookable shows (demo data) |
 | `seed_demo [--bookings N] [--reset --yes]` | demo catalogue, users and bookings (also creates `admin`, `analyst`, `customer`) |
 | `benchmark_dashboard` | times the dashboard with and without its indexes (PostgreSQL; rolls back) |

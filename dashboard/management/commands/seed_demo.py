@@ -278,7 +278,7 @@ class Command(BaseCommand):
     def make_shows(self, screens, movies, days):
         today = timezone.localdate()
         first_day = today - timedelta(days=days)
-        last_day = today + timedelta(days=9)
+        last_day = today + timedelta(days=21)
         popularity = {m.pk: self.rng.lognormvariate(0, 0.6) for m in movies}
         rows = []
         week_cursor = first_day

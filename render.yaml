@@ -19,6 +19,8 @@ services:
         sync: false
       - key: DEBUG
         value: "False"
+      - key: AUTO_EXTEND_SHOWS_DAYS      # demo only: keeps the timetable 3 weeks ahead of today
+        value: "21"
       - key: SITE_URL
         sync: false
       - key: RAZORPAY_KEY_ID

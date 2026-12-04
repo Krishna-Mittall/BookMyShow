@@ -13,3 +13,4 @@ staticfiles/
 /media/movies/demo-*
 /media/movies/posters/
 /media/movies/p_*
+celerybeat-schedule*
