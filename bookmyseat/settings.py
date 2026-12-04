@@ -105,6 +105,8 @@ DATABASES = {
         # 0 = close connection after each request (right choice for serverless + pooled DB)
         conn_max_age=int(os.environ.get('DB_CONN_MAX_AGE', 0)),
         conn_health_checks=True,
+        disable_server_side_cursors=('-pooler' in os.environ.get('DATABASE_URL', '')
+                                     or env_bool('DB_DISABLE_SERVER_SIDE_CURSORS')),
     )
 }
 
