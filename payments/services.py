@@ -223,7 +223,10 @@ def issue_refund(refund_pk):
 
 def retry_pending_refunds():
     count = 0
-    for refund in Refund.objects.filter(status=Refund.PENDING, razorpay_refund_id__isnull=True):
+    # refunds of seeded demo payments (pay_demo_*) never existed at Razorpay, so there is nothing to retry
+    pending = (Refund.objects.filter(status=Refund.PENDING, razorpay_refund_id__isnull=True)
+               .exclude(payment__razorpay_payment_id__startswith='pay_demo_'))
+    for refund in pending:
         issue_refund(refund.pk)
         count += 1
     return count
