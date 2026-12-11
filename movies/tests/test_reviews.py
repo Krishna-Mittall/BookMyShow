@@ -197,9 +197,9 @@ class DetailPageTests(TestCase):
         make_movie('Twin', 'Hindi', ['Action'])
         html = self.client.get(f'/movies/{movie.pk}/').content.decode()
         for text in ('Plot here', '2h 15m', 'A - Adults only', 'Similar movies', 'Twin', 'Trending now',
-                     'Recently released', 'carousel-item'):
+                     'Recently released', 'posterMain'):
             self.assertIn(text, html)
-        self.assertEqual(html.count('class="carousel-item'), 3)       # main image + 2 extra posters
+        self.assertEqual(html.count('class="poster-thumb'), 3)         # main image + 2 extra posters
 
     def test_unknown_movie_404(self):
         self.assertEqual(self.client.get('/movies/9999/').status_code, 404)
