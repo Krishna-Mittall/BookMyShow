@@ -121,7 +121,7 @@
     return params.toString();
   }
 
-  function load(qs) {
+  function load(qs, scrollToResults) {
     results.classList.add('loading');
     fetch('{% url "movie_list" %}?' + qs, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
       .then(function (r) { return r.text(); })
@@ -129,6 +129,7 @@
         results.innerHTML = html;
         results.classList.remove('loading');
         history.replaceState(null, '', qs ? '?' + qs : location.pathname);
+        if (scrollToResults) { results.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
       })
       .catch(function () { results.classList.remove('loading'); form.submit(); });
   }
@@ -144,8 +145,8 @@
   }
   city.addEventListener('change', syncTheaters); syncTheaters();
 
-  form.addEventListener('submit', function (e) { e.preventDefault(); clearTimeout(timer); load(queryString()); });
-  form.addEventListener('change', function () { load(queryString()); });
+  form.addEventListener('submit', function (e) { e.preventDefault(); clearTimeout(timer); load(queryString(), true); });
+  form.addEventListener('change', function () { load(queryString(), true); });
   form.querySelector('input[name=search]').addEventListener('input', function () {
     clearTimeout(timer); timer = setTimeout(function () { load(queryString()); }, 350);
   });
