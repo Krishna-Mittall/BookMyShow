@@ -33,8 +33,7 @@ def movie_list(request):
         return render(request, 'movies/_results.html', context)
 
     context.update(filter_choices())
-    if not filters.is_filtered and page.number == 1:
-        context['recommended'], context['personalised'] = recommended_movies(request.user)
+    context['recommended'], context['personalised'] = recommended_movies(request.user)
     return render(request, 'movies/movie_list.html', context)
 
 

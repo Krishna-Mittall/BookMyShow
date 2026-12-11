@@ -121,7 +121,7 @@
     </div>
     {% endif %}
   
-    <div class="section-title">{% if personalised %}Recommended for You{% else %}Trending Movies{% endif %}
+    <div class="section-title">Recommended for You
       <a href="{% url 'movie_list' %}" class="float-right h6 mb-0 mt-2">Browse all &raquo;</a></div>
     <div class="row">
       {% for movie in recommended|slice:":4" %}

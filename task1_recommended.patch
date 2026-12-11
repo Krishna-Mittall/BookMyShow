@@ -1,0 +1,58 @@
+diff --git a/movies/tests/test_discovery.py b/movies/tests/test_discovery.py
+index 6b1d319..3bbb061 100644
+--- a/movies/tests/test_discovery.py
++++ b/movies/tests/test_discovery.py
+@@ -243,10 +243,10 @@ class RecommendationTests(TestCase):
+         self.assertFalse(personalised)
+         self.assertTrue(movies)
+ 
+-    def test_section_shown_on_list_page_only_when_unfiltered(self):
++    def test_section_shown_on_list_page_with_and_without_filters(self):
+         self.client.force_login(self.user)
+         self.assertContains(self.client.get('/movies/'), 'Recommended for You')
+-        self.assertNotContains(self.client.get('/movies/?search=Action'), 'Recommended for You')
++        self.assertContains(self.client.get('/movies/?search=Action'), 'Recommended for You')
+ 
+ 
+ class RelatedMovieTests(TestCase):
+diff --git a/movies/views.py b/movies/views.py
+index 2b7776b..5906767 100644
+--- a/movies/views.py
++++ b/movies/views.py
+@@ -33,8 +33,7 @@ def movie_list(request):
+         return render(request, 'movies/_results.html', context)
+ 
+     context.update(filter_choices())
+-    if not filters.is_filtered and page.number == 1:
+-        context['recommended'], context['personalised'] = recommended_movies(request.user)
++    context['recommended'], context['personalised'] = recommended_movies(request.user)
+     return render(request, 'movies/movie_list.html', context)
+ 
+ 
+diff --git a/templates/home.html b/templates/home.html
+index e17bfac..345ff83 100644
+--- a/templates/home.html
++++ b/templates/home.html
+@@ -121,7 +121,7 @@
+     </div>
+     {% endif %}
+   
+-    <div class="section-title">{% if personalised %}Recommended for You{% else %}Trending Movies{% endif %}
++    <div class="section-title">Recommended for You
+       <a href="{% url 'movie_list' %}" class="float-right h6 mb-0 mt-2">Browse all &raquo;</a></div>
+     <div class="row">
+       {% for movie in recommended|slice:":4" %}
+diff --git a/templates/movies/movie_list.html b/templates/movies/movie_list.html
+index ff97245..5b7acbb 100644
+--- a/templates/movies/movie_list.html
++++ b/templates/movies/movie_list.html
+@@ -86,7 +86,8 @@
+       <section class="col-lg-9">
+         {% if recommended %}
+         <div class="mb-4">
+-          <h4 class="section-heading">{% if personalised %}Recommended for You{% else %}Trending now{% endif %}</h4>
++          <h4 class="section-heading">Recommended for You</h4>
++          {% if not personalised %}<p class="text-muted small mb-2">Popular right now. Book a movie or open a few movie pages and these picks will follow your taste.</p>{% endif %}
+           <div class="row flex-nowrap overflow-auto pb-2 rec-row">
+             {% for movie in recommended %}<div class="col-8 col-sm-5 col-md-4">{% include "movies/_movie_card.html" %}</div>{% endfor %}
+           </div>

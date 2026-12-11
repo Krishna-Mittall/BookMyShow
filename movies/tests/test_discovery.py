@@ -243,10 +243,10 @@ class RecommendationTests(TestCase):
         self.assertFalse(personalised)
         self.assertTrue(movies)
 
-    def test_section_shown_on_list_page_only_when_unfiltered(self):
+    def test_section_shown_on_list_page_with_and_without_filters(self):
         self.client.force_login(self.user)
         self.assertContains(self.client.get('/movies/'), 'Recommended for You')
-        self.assertNotContains(self.client.get('/movies/?search=Action'), 'Recommended for You')
+        self.assertContains(self.client.get('/movies/?search=Action'), 'Recommended for You')
 
 
 class RelatedMovieTests(TestCase):

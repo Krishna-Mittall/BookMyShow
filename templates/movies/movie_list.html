@@ -86,7 +86,8 @@
       <section class="col-lg-9">
         {% if recommended %}
         <div class="mb-4">
-          <h4 class="section-heading">{% if personalised %}Recommended for You{% else %}Trending now{% endif %}</h4>
+          <h4 class="section-heading">Recommended for You</h4>
+          {% if not personalised %}<p class="text-muted small mb-2">Popular right now. Book a movie or open a few movie pages and these picks will follow your taste.</p>{% endif %}
           <div class="row flex-nowrap overflow-auto pb-2 rec-row">
             {% for movie in recommended %}<div class="col-8 col-sm-5 col-md-4">{% include "movies/_movie_card.html" %}</div>{% endfor %}
           </div>
