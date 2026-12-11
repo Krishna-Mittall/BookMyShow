@@ -84,15 +84,16 @@
 
       <!-- Results -->
       <section class="col-lg-9">
-        {% if recommended %}
         <div class="mb-4">
           <h4 class="section-heading">Recommended for You</h4>
-          {% if not personalised %}<p class="text-muted small mb-2">Popular right now. Book a movie or open a few movie pages and these picks will follow your taste.</p>{% endif %}
+          {% if recommended %}
           <div class="row flex-nowrap overflow-auto pb-2 rec-row">
             {% for movie in recommended %}<div class="col-8 col-sm-5 col-md-4">{% include "movies/_movie_card.html" %}</div>{% endfor %}
           </div>
+          {% else %}
+          <p class="text-muted">{% if user.is_authenticated %}Book a movie or open a few movie pages and your recommendations will appear here.{% else %}<a href="{% url 'login' %}">Log in</a> to see recommendations based on your bookings and the movies you viewed.{% endif %}</p>
+          {% endif %}
         </div>
-        {% endif %}
         <div id="results">{% include "movies/_results.html" %}</div>
       </section>
     </div>

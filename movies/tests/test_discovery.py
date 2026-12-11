@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone as dt_timezone
 from zoneinfo import ZoneInfo
 
+from django.contrib.auth.models import AnonymousUser
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.db import connection
@@ -238,15 +239,24 @@ class RecommendationTests(TestCase):
         self.assertEqual(RecentlyViewed.objects.filter(user=self.user, movie=self.other).count(), 1)
         self.assertGreaterEqual(RecentlyViewed.objects.get(user=self.user, movie=self.other).viewed_at, before)
 
-    def test_no_history_falls_back_to_trending(self):
-        movies, personalised = recommended_movies(make_user('newbie'))
-        self.assertFalse(personalised)
-        self.assertTrue(movies)
+    def test_no_history_means_no_recommendations(self):
+        movies, has_history = recommended_movies(make_user('newbie'))
+        self.assertFalse(has_history)
+        self.assertEqual(movies, [])
+        self.assertEqual(recommended_movies(AnonymousUser())[0], [])
+
+    def test_only_movies_matching_history_are_recommended(self):
+        titles = [m.name for m in recommended_movies(self.user)[0]]
+        self.assertNotIn('English Romance', titles)            # shares neither genre nor language
 
     def test_section_shown_on_list_page_with_and_without_filters(self):
         self.client.force_login(self.user)
         self.assertContains(self.client.get('/movies/'), 'Recommended for You')
         self.assertContains(self.client.get('/movies/?search=Action'), 'Recommended for You')
+
+    def test_section_explains_itself_when_there_is_no_history(self):
+        self.client.force_login(make_user('newbie2'))
+        self.assertContains(self.client.get('/movies/'), 'your recommendations will appear here')
 
 
 class RelatedMovieTests(TestCase):

@@ -140,7 +140,7 @@
         </a>
       </div>
       {% empty %}
-      <div class="col-12"><p class="text-muted">No movies yet.</p></div>
+      <div class="col-12"><p class="text-muted">{% if user.is_authenticated %}Book a movie or open a few movie pages and your recommendations will appear here.{% else %}Log in to see recommendations based on your bookings and the movies you viewed.{% endif %}</p></div>
       {% endfor %}
     </div>
 

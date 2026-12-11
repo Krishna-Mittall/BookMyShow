@@ -193,31 +193,32 @@ def similar_movies(movie, limit=6):
 
 
 def recommended_movies(user, limit=8):
-    """"Recommended for You": based on the genres / language of what the user booked and recently viewed.
+    """"Recommended for You": movies similar (genre / language) to the user's booking history and recently viewed movies.
 
-    Returns ``(movies, personalised)``; for visitors without any history it is the trending list.
-    Booked movies weigh 3x a viewed one; movies the user already booked are not suggested again.
+    Returns ``(movies, has_history)``. Only confirmed bookings count as booking history; movies the user already
+    booked are not suggested again. Without any history (or when logged out) there is nothing to base it on, so the
+    list is empty.
     """
     if not user.is_authenticated:
-        return trending_movies(limit), False
+        return [], False
 
     booked_ids = list(Booking.objects.filter(user=user, status=Booking.CONFIRMED)
                       .values_list('show__movie_id', flat=True).distinct())
     viewed_ids = list(RecentlyViewed.objects.filter(user=user).order_by('-viewed_at')
                       .values_list('movie_id', flat=True)[:RECENT_LIMIT])
     if not booked_ids and not viewed_ids:
-        return trending_movies(limit), False
+        return [], False
 
     genre_weight, language_weight = Counter(), Counter()
-    for movie_ids, weight in ((booked_ids, 3), (viewed_ids, 1)):
+    for movie_ids in (booked_ids, viewed_ids):
         if not movie_ids:
             continue
         for row in (Movie.genres.through.objects.filter(movie_id__in=movie_ids)
                     .values('genre_id').annotate(n=Count('id'))):
-            genre_weight[row['genre_id']] += weight * row['n']
+            genre_weight[row['genre_id']] += row['n']
         for row in (Movie.objects.filter(pk__in=movie_ids, language__isnull=False)
                     .values('language_id').annotate(n=Count('id'))):
-            language_weight[row['language_id']] += weight * row['n']
+            language_weight[row['language_id']] += row['n']
 
     genre_score = Sum(Case(*[When(genres__id=gid, then=Value(w)) for gid, w in genre_weight.items()],
                            default=Value(0), output_field=IntegerField())) if genre_weight else Value(0)
@@ -228,8 +229,4 @@ def recommended_movies(user, limit=8):
                          .annotate(genre_score=genre_score, language_score=language_score)
                          .annotate(match=F('genre_score') + F('language_score'))
                          .filter(match__gt=0).order_by('-match', '-rating', '-release_date'))
-    movies = list(_with_listing_data(queryset)[:limit])
-    if len(movies) < limit:                                      # top up so the row is never empty
-        taken = [m.pk for m in movies] + booked_ids
-        movies += [m for m in trending_movies(limit, exclude=taken) if m.pk not in taken][:limit - len(movies)]
-    return movies, True
+    return list(_with_listing_data(queryset)[:limit]), True
