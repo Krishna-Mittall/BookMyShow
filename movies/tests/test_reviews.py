@@ -197,7 +197,7 @@ class DetailPageTests(TestCase):
         make_movie('Twin', 'Hindi', ['Action'])
         html = self.client.get(f'/movies/{movie.pk}/').content.decode()
         for text in ('Plot here', '2h 15m', 'A - Adults only', 'Similar movies', 'Twin', 'Trending now',
-                     'Recently released', 'posterMain'):
+                     'Recently released', 'posterMain', 'averageRating'):
             self.assertIn(text, html)
         self.assertEqual(html.count('class="poster-thumb'), 3)         # main image + 2 extra posters
 

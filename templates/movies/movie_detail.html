@@ -88,6 +88,15 @@
   <!-- reviews -->
   <section id="reviews" class="mb-5">
     <h3 class="section-heading">Ratings &amp; reviews</h3>
+    <div class="d-flex align-items-center mb-3" id="averageRating">
+      {% if movie.rating_count %}
+      <span class="display-4 font-weight-bold mr-3"><i class="fas fa-star text-warning"></i> {{ movie.rating }}<small class="text-muted h4">/10</small></span>
+      <span class="text-muted">Average rating from {{ movie.rating_count }} review{{ movie.rating_count|pluralize }}<br>
+        <small>Calculated automatically from all visible reviews</small></span>
+      {% else %}
+      <span class="text-muted">No ratings yet. The average rating appears here after the first review.</span>
+      {% endif %}
+    </div>
 
     {% if review_form %}
     <div class="card shadow-sm mb-4">
