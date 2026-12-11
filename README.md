@@ -133,4 +133,5 @@ See [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md) (query design, indexes, measure
 |---|---|
 | `extend_shows [--days 21]` | repeats each screen's weekly timetable so there are always bookable shows (demo data) |
 | `seed_demo [--bookings N] [--reset --yes]` | demo catalogue, users and bookings (also creates `admin`, `analyst`, `customer`) |
+| `enrich_demo_movies` | fills every movie with a detailed description, a trailer and 2+ extra posters (no deletions; safe on a live DB) |
 | `benchmark_dashboard` | times the dashboard with and without its indexes (PostgreSQL; rolls back) |

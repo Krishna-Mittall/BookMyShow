@@ -27,9 +27,11 @@ from django.db import connection, transaction
 from django.db.models import Avg, Count
 from django.utils import timezone
 
+from dashboard.demo_text import describe
 from movies.models import (Booking, CastMember, City, Genre, Language, Movie, MoviePoster, RecentlyViewed, Review, Screen,
                            Seat, Show, Theater, row_label)
 from payments.models import Payment, Refund
+
 
 CITIES = [('Gwalior', 'Madhya Pradesh'), ('Delhi', 'Delhi'), ('Mumbai', 'Maharashtra'), ('Bengaluru', 'Karnataka'),
           ('Hyderabad', 'Telangana'), ('Pune', 'Maharashtra'), ('Jaipur', 'Rajasthan'), ('Kolkata', 'West Bengal')]
@@ -223,8 +225,11 @@ class Command(BaseCommand):
             movie.save()
             movie.genres.set(self.rng.sample(genres, self.rng.choice([1, 2, 2, 3])))
             movie.cast_members.set(self.rng.sample(cast, self.rng.randint(3, 5)))
-            for p in range(self.rng.choice([0, 1, 2])):
-                extra = MoviePoster(movie=movie, caption=['Still', 'Behind the scenes'][p % 2], position=p + 1)
+            movie.description = describe(movie)
+            movie.trailer_url = movie.trailer_url or DEMO_TRAILERS[i % 2]
+            movie.save(update_fields=['description', 'trailer_url'])
+            for p in range(self.rng.choice([2, 3])):
+                extra = MoviePoster(movie=movie, caption=['Still', 'Behind the scenes', 'Concept art'][p % 3], position=p + 1)
                 extra.image.save(f'demo-{i}-{p}.jpg', self.poster(title, i * 31 + p + 1, (600, 400)), save=False)
                 extra.save()
             movies.append(movie)
