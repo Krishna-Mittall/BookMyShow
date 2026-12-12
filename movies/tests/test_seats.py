@@ -86,6 +86,16 @@ class ReserveTests(TestCase):
         with self.assertRaises(SeatError):
             reserve_seats(self.alice, self.show, ['abc'])
 
+    def test_any_number_of_seats_can_be_booked_at_once(self):
+        all_ids = list(self.show.seats.values_list('id', flat=True))
+        booking = reserve_seats(self.alice, self.show, all_ids)
+        self.assertEqual(booking.seat_count, len(all_ids))
+        self.assertEqual(booking.total_amount, self.show.price * len(all_ids))
+        booking.seats_display = ', '.join(f'A{i}' for i in range(1, 121))     # far longer than 255 characters
+        booking.save()
+        booking.refresh_from_db()
+        self.assertTrue(booking.seats_display.endswith('A120'))
+
     def test_release_booking_frees_seats_and_is_idempotent(self):
         booking = reserve_seats(self.alice, self.show, self.ids[:2])
         release_booking(booking.pk, Booking.CANCELLED)

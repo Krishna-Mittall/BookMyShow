@@ -9,7 +9,7 @@ from django.utils import timezone
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
-from reportlab.lib.utils import ImageReader
+from reportlab.lib.utils import ImageReader, simpleSplit
 from reportlab.pdfgen import canvas
 
 TICKET_SALT = 'bookmyseat.ticket'
@@ -92,19 +92,26 @@ def build_ticket_pdf(booking):
         ('Booking ID', booking.booking_id),
         ('Payment reference', payment_reference(booking)),
     ]
+    qr_left = right - 52 * mm
     y -= 20 * mm
     for label, value in rows:
         pdf.setFillColor(colors.HexColor('#6c757d'))
         pdf.setFont('Helvetica', 9)
         pdf.drawString(left, y, label.upper())
         pdf.setFillColor(colors.black)
-        pdf.setFont('Helvetica-Bold', 13 if label in ('Seats', 'Booking ID') else 11)
-        pdf.drawString(left + 42 * mm, y, str(value)[:60])
-        y -= 9 * mm
+        font_size = 13 if label in ('Seats', 'Booking ID') else 11
+        if label == 'Seats' and len(str(value)) > 40:
+            font_size = 10                                   # many seats: smaller type, every seat still printed
+        pdf.setFont('Helvetica-Bold', font_size)
+        # the value column ends before the QR code; long values (a long seat list) wrap onto further lines
+        lines = simpleSplit(str(value), 'Helvetica-Bold', font_size, qr_left - (left + 42 * mm) - 4 * mm) or ['']
+        for index, line in enumerate(lines):
+            pdf.drawString(left + 42 * mm, y - index * (font_size * 0.42 + 1.2) * mm * 0.8, line)
+        y -= 9 * mm + (len(lines) - 1) * (font_size * 0.42 + 1.2) * mm * 0.8
 
     # QR code
     qr_size = 52 * mm
-    qr_x, qr_y = right - qr_size, top - 22 * mm - qr_size
+    qr_x, qr_y = qr_left, top - 22 * mm - qr_size
     pdf.drawImage(_qr_image(verification_url(booking)), qr_x, qr_y, qr_size, qr_size)
     pdf.setFont('Helvetica', 8)
     pdf.setFillColor(colors.HexColor('#6c757d'))

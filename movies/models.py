@@ -348,7 +348,7 @@ class Booking(models.Model):
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=PENDING)
     total_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     seat_count = models.PositiveSmallIntegerField(default=0)
-    seats_display = models.CharField(max_length=255, blank=True)
+    seats_display = models.TextField(blank=True)
 
     booked_at = models.DateTimeField(auto_now_add=True)           # when the booking was started
     expires_at = models.DateTimeField(null=True, blank=True)      # end of the 2 minute seat hold

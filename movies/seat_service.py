@@ -21,8 +21,6 @@ from datetime import timedelta
 
 from .models import Booking, Seat, Show
 
-MAX_SEATS_PER_BOOKING = 10
-
 
 class SeatError(Exception):
     """Base class, message is safe to show to the user."""
@@ -93,8 +91,6 @@ def reserve_seats(user, show, seat_ids):
         raise SeatError('Invalid seat selection.')
     if not seat_ids:
         raise SeatError('Please select at least one seat.')
-    if len(seat_ids) > MAX_SEATS_PER_BOOKING:
-        raise SeatError(f'You can book at most {MAX_SEATS_PER_BOOKING} seats at a time.')
 
     now = timezone.now()
     with transaction.atomic():
