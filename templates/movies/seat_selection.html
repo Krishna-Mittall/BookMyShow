@@ -31,9 +31,8 @@
       </div>
 
       <!-- hold banner -->
-      <div id="holdBanner" class="alert alert-info d-flex justify-content-between align-items-center flex-wrap {% if not hold %}d-none{% endif %}">
-        <span>Your seats are held for <strong id="holdTimer">--:--</strong>. Change the selection below or
-          <a href="{% url 'checkout' hold.booking_id|default:'x' %}" id="holdCheckoutLink" class="alert-link">continue to payment</a>.</span>
+      <div id="holdBanner" class="alert alert-info d-none" role="status">
+        Your seats are held for <strong id="holdTimer"></strong>. Change the selection below or press <strong>Update selection &amp; pay</strong>.
       </div>
 
       <!-- Seat Selection -->
@@ -124,7 +123,6 @@
   var payBtn = document.getElementById('payBtn');
   var price = parseFloat(form.dataset.price);
   var holdSeconds = {% if hold_seconds is None %}null{% else %}{{ hold_seconds }}{% endif %};
-  var holdBooking = "{{ hold.booking_id|default:'' }}";
 
   function seats() { return Array.prototype.slice.call(map.querySelectorAll('.seat')); }
 
@@ -174,7 +172,7 @@
         if (lost.length) { toast('Seat ' + lost.join(', ') + ' was just taken by someone else.'); }
         summary();
         document.getElementById('availCount').textContent = data.counts.available + data.counts.mine;
-        if (data.hold_seconds !== null) { holdSeconds = data.hold_seconds; }
+        if (typeof data.hold_seconds === 'number') { holdSeconds = data.hold_seconds; }
         else if (holdSeconds !== null) { holdSeconds = null; location.reload(); }
       })
       .catch(function () { /* offline: try again next tick */ });
@@ -184,11 +182,11 @@
   // ---- hold countdown ----
   var banner = document.getElementById('holdBanner');
   function tick() {
-    if (holdSeconds === null) { return; }
-    banner.classList.remove('d-none');
-    if (holdSeconds <= 0) { toast('Your hold expired - seats were released.'); holdSeconds = null; setTimeout(function () { location.reload(); }, 1200); return; }
+    if (typeof holdSeconds !== 'number' || !isFinite(holdSeconds)) { banner.classList.add('d-none'); return; }
+    if (holdSeconds <= 0) { toast('Your hold expired - seats were released.'); holdSeconds = null; banner.classList.add('d-none'); setTimeout(function () { location.reload(); }, 1200); return; }
     var m = Math.floor(holdSeconds / 60), s = holdSeconds % 60;
     document.getElementById('holdTimer').textContent = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+    banner.classList.remove('d-none');          // only shown once there is a real countdown to display
     holdSeconds -= 1;
   }
   setInterval(tick, 1000); tick();
