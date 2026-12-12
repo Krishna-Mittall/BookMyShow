@@ -323,3 +323,15 @@ class GatewayUnitTests(TestCase):
     def test_to_paise(self):
         self.assertEqual(gateway.to_paise('599.50'), 59950)
         self.assertEqual(gateway.to_paise(300), 30000)
+
+
+class TransactionIdTests(PaymentBase):
+    def test_every_payment_gets_a_transaction_id(self):
+        booking = self.hold()
+        payment = Payment.objects.create(booking=booking, razorpay_order_id='order_x1', amount=booking.total_amount)
+        self.assertEqual(payment.transaction_id, 'order_x1')
+        payment.status = Payment.FAILED
+        payment.transaction_id = ''
+        payment.save(update_fields=['status'])
+        payment.refresh_from_db()
+        self.assertEqual(payment.transaction_id, 'order_x1')

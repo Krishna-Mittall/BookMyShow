@@ -38,6 +38,13 @@ class Payment(models.Model):
             models.Index(fields=['status', 'paid_at'], name='payment_status_paid_idx'),
         ]
 
+    def save(self, *args, **kwargs):
+        if not self.transaction_id:                       # every transaction always carries an id (the order id until a payment id exists)
+            self.transaction_id = self.razorpay_order_id
+            if kwargs.get('update_fields') is not None:
+                kwargs['update_fields'] = set(kwargs['update_fields']) | {'transaction_id'}
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return f'{self.razorpay_order_id} ({self.status})'
 

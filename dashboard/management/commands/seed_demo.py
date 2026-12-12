@@ -473,7 +473,8 @@ class Command(BaseCommand):
                 refund_for.append(kind == 'cancelled')
             elif kind == 'unpaid-failed' or (kind == 'unpaid-cancelled' and counter % 2):
                 payments.append(Payment(
-                    booking=booking, razorpay_order_id=f'order_demo_{booking.pk:09d}', amount=booking.total_amount, method=method,
+                    booking=booking, razorpay_order_id=f'order_demo_{booking.pk:09d}', transaction_id=f'order_demo_{booking.pk:09d}',
+                    amount=booking.total_amount, method=method,
                     status=Payment.FAILED if kind == 'unpaid-failed' else Payment.CANCELLED,
                     failure_reason='Payment failed at bank' if kind == 'unpaid-failed' else 'Payment cancelled by user',
                     created_at=booking.booked_at, updated_at=booking.booked_at))
