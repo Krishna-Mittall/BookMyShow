@@ -83,12 +83,12 @@
       </aside>
 
       <!-- Results -->
-      <section class="col-lg-9">
-        <div class="mb-4">
+      <section class="col-lg-9 results-col">
+        <div class="mb-4 rec-wrap">
           <h4 class="section-heading">Recommended for You</h4>
           {% if recommended %}
-          <div class="row flex-nowrap overflow-auto pb-2 rec-row">
-            {% for movie in recommended %}<div class="col-8 col-sm-5 col-md-4">{% include "movies/_movie_card.html" %}</div>{% endfor %}
+          <div class="rec-row" tabindex="0" aria-label="Recommended movies, scroll sideways">
+            {% for movie in recommended %}<div class="rec-item">{% include "movies/_movie_card.html" %}</div>{% endfor %}
           </div>
           {% else %}
           <p class="text-muted">{% if user.is_authenticated %}Book a movie or open a few movie pages and your recommendations will appear here.{% else %}<a href="{% url 'login' %}">Log in</a> to see recommendations based on your bookings and the movies you viewed.{% endif %}</p>
@@ -102,6 +102,12 @@
 </div>
 
 <style>
+  /* Recommended for You: one row that scrolls sideways inside its own box, so the page and the header never stretch */
+  .results-col { min-width: 0; }
+  .rec-wrap { max-width: 100%; }
+  .rec-row { display: flex; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; padding-bottom: 12px; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; }
+  .rec-item { flex: 0 0 230px; max-width: 230px; margin-right: 16px; scroll-snap-align: start; }
+  .rec-item .movie-card { height: 100%; }
   .movie-card { transition: transform .3s ease-in-out, box-shadow .3s ease-in-out; }
   .movie-card:hover { transform: translateY(-5px); box-shadow: 0 4px 15px rgba(0,0,0,.1) !important; }
   .filter-scroll { max-height: 130px; overflow-y: auto; }
