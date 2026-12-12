@@ -40,7 +40,14 @@
       <h1 class="h3 mb-0">Analytics dashboard</h1>
       <div class="text-muted small">{{ rng.start|date:"d M Y" }} &ndash; {{ rng.end|date:"d M Y" }} ({{ rng.days }} day{{ rng.days|pluralize }}) &middot; {{ rng.group|capfirst }} view &middot; times in IST</div>
     </div>
-    <a class="btn btn-sm btn-outline-secondary mt-2 mt-sm-0" href="{% url 'admin:index' %}">Django admin</a>
+    <div class="mt-2 mt-sm-0 text-right">
+      <div class="small text-muted mb-1" id="liveStatus">Live data &middot; updated {% now "H:i:s" %}</div>
+      <div class="custom-control custom-switch d-inline-block mr-2">
+        <input type="checkbox" class="custom-control-input" id="autoRefresh" checked>
+        <label class="custom-control-label small" for="autoRefresh">Auto-refresh (60 s)</label>
+      </div>
+      <a class="btn btn-sm btn-outline-secondary" href="{% url 'admin:index' %}">Django admin</a>
+    </div>
   </div>
 
   {% for message in rng.errors %}<div class="alert alert-warning py-2">{{ message }}</div>{% endfor %}
@@ -270,6 +277,15 @@
   new Chart('totalUsersChart', { type: 'line',
     data: { labels: d.users.labels, datasets: [Object.assign({ label: 'Total users', data: d.users.total }, line(BLUE))] },
     options: Object.assign({}, base, { scales: { x: xAxis, y: Object.assign(yAxis(), { beginAtZero: false }) } }) });
+})();
+
+// "Real-time": the page is rebuilt from the database on every load, so reloading (same filters) shows new bookings.
+(function () {
+  var box = document.getElementById('autoRefresh');
+  if (!box) { return; }
+  setInterval(function () {
+    if (box.checked && !document.hidden) { window.location.reload(); }
+  }, 60000);
 })();
 </script>
 {% endblock %}
